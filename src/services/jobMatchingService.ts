@@ -30,87 +30,143 @@ export interface CompanyJobsResult {
 const MOCK_JOB_DATA: JobOpening[] = [
   {
     id: "1",
-    title: "Senior Software Engineer",
-    company: "Google",
-    location: "Mountain View, CA",
+    title: "Senior Director of Product",
+    company: "Microsoft",
+    location: "Seattle, WA",
     type: "full-time",
-    experience_level: "senior",
-    salary_range: "$180K - $280K",
-    required_skills: ["JavaScript", "React", "Node.js", "TypeScript", "System Design"],
-    preferred_skills: ["GraphQL", "Docker", "Kubernetes", "AWS"],
-    description: "Build scalable web applications using modern technologies...",
-    posted_date: "2025-01-10",
-    match_score: 85
+    experience_level: "executive",
+    salary_range: "$250K - $350K",
+    required_skills: ["Product Strategy", "Team Leadership", "Stakeholder Management", "Data-Driven Decision Making"],
+    preferred_skills: ["AI/ML Product Development", "Enterprise SaaS", "Platform Strategy"],
+    description: "Lead product strategy and execution for Microsoft's enterprise platform...",
+    posted_date: "2025-01-14",
+    match_score: 92
   },
   {
     id: "2",
-    title: "Principal Software Engineer",
+    title: "Director of Product Management",
+    company: "Google",
+    location: "Mountain View, CA",
+    type: "full-time",
+    experience_level: "executive",
+    salary_range: "$220K - $320K",
+    required_skills: ["Product Management", "Strategic Product Vision", "Cross-Functional Leadership", "Analytics & KPI Tracking"],
+    preferred_skills: ["Go-to-Market Strategy", "Customer-Centric Innovation", "Platform Strategy & Scaling"],
+    description: "Drive product innovation and strategy for Google Cloud products...",
+    posted_date: "2025-01-13",
+    match_score: 89
+  },
+  {
+    id: "3",
+    title: "VP of Product",
+    company: "Salesforce",
+    location: "San Francisco, CA",
+    type: "full-time",
+    experience_level: "executive",
+    salary_range: "$280K - $400K",
+    required_skills: ["Product Strategy", "Team Leadership & Mentoring", "Enterprise SaaS", "Market Research"],
+    preferred_skills: ["AI & Data-Driven Innovation", "Customer Experience (CX) Engagement & Storytelling", "Competitive Analysis"],
+    description: "Lead product vision and strategy for Salesforce's core platform...",
+    posted_date: "2025-01-12",
+    match_score: 94
+  },
+  {
+    id: "4",
+    title: "Head of Product",
+    company: "Databricks",
+    location: "San Francisco, CA",
+    type: "full-time",
+    experience_level: "executive",
+    salary_range: "$260K - $380K",
+    required_skills: ["Platform Strategy & Scaling", "AI & Data-Driven Innovation", "Product Management", "Analytics Integration"],
+    preferred_skills: ["Data-Driven Decision Making", "Strategic Product Vision", "Go-to-Market Strategy"],
+    description: "Shape the future of data and AI products at Databricks...",
+    posted_date: "2025-01-11",
+    match_score: 91
+  },
+  {
+    id: "5",
+    title: "Senior Director, Product Strategy",
+    company: "Microsoft",
+    location: "Redmond, WA",
+    type: "full-time",
+    experience_level: "executive",
+    salary_range: "$240K - $340K",
+    required_skills: ["Strategic Product Vision", "Product Pricing & Positioning", "Stakeholder Management", "Competitive Analysis"],
+    preferred_skills: ["Customer-Centric Innovation", "Analytics & KPI Tracking", "Team Leadership & Mentoring"],
+    description: "Define and execute product strategy for Microsoft's business applications...",
+    posted_date: "2025-01-10",
+    match_score: 88
+  },
+  {
+    id: "6",
+    title: "Director of Product, AI/ML",
     company: "Google",
     location: "Austin, TX",
     type: "full-time",
     experience_level: "executive",
-    salary_range: "$250K - $400K",
-    required_skills: ["Python", "Machine Learning", "System Architecture", "Leadership"],
-    preferred_skills: ["TensorFlow", "Kubernetes", "Go", "Cloud Architecture"],
-    description: "Lead engineering teams and architect large-scale systems...",
-    posted_date: "2025-01-08",
-    match_score: 75
-  },
-  {
-    id: "3",
-    title: "Product Manager",
-    company: "Microsoft",
-    location: "Seattle, WA",
-    type: "full-time",
-    experience_level: "mid",
-    salary_range: "$140K - $220K",
-    required_skills: ["Product Strategy", "Data Analysis", "Project Management", "Communication"],
-    preferred_skills: ["SQL", "Agile", "User Research", "A/B Testing"],
-    description: "Drive product strategy and work with engineering teams...",
-    posted_date: "2025-01-12",
-    match_score: 70
-  },
-  {
-    id: "4",
-    title: "Data Scientist",
-    company: "Apple",
-    location: "Cupertino, CA",
-    type: "full-time",
-    experience_level: "mid",
-    salary_range: "$160K - $240K",
-    required_skills: ["Python", "Machine Learning", "Statistics", "SQL"],
-    preferred_skills: ["Deep Learning", "PyTorch", "R", "Data Visualization"],
-    description: "Analyze user data to drive product decisions...",
+    salary_range: "$210K - $310K",
+    required_skills: ["AI & Data-Driven Innovation", "Product Management", "Machine Learning", "Data Science"],
+    preferred_skills: ["Platform Strategy & Scaling", "Cross-Functional Leadership", "Analytics Integration"],
+    description: "Lead AI/ML product initiatives across Google's ecosystem...",
     posted_date: "2025-01-09",
-    match_score: 80
+    match_score: 85
   },
   {
-    id: "5",
-    title: "Frontend Developer",
-    company: "Netflix",
-    location: "Los Gatos, CA",
+    id: "7",
+    title: "VP Product Management",
+    company: "Early Stage Startup",
+    location: "San Francisco, CA",
     type: "full-time",
-    experience_level: "mid",
-    salary_range: "$130K - $200K",
-    required_skills: ["React", "JavaScript", "CSS", "HTML"],
-    preferred_skills: ["TypeScript", "Testing", "Performance Optimization", "UI/UX"],
-    description: "Build amazing user experiences for millions of users...",
-    posted_date: "2025-01-11",
+    experience_level: "executive",
+    salary_range: "$180K - $280K + Equity",
+    required_skills: ["Product Management", "Strategic Product Vision", "Go-to-Market Strategy", "Team Leadership & Mentoring"],
+    preferred_skills: ["Enterprise SaaS", "Customer-Centric Innovation", "Agile & Scrum"],
+    description: "Build and scale product organization from ground up at fast-growing startup...",
+    posted_date: "2025-01-08",
+    match_score: 82
+  },
+  {
+    id: "8",
+    title: "Principal Product Manager",
+    company: "Consulting Firm",
+    location: "Boston, MA",
+    type: "full-time",
+    experience_level: "executive",
+    salary_range: "$200K - $300K",
+    required_skills: ["Product Strategy", "Stakeholder Management", "Market Research", "Customer Engagement"],
+    preferred_skills: ["Product Pricing & Positioning", "Competitive Analysis", "Analytics & KPI Tracking"],
+    description: "Lead product consulting engagements for Fortune 500 clients...",
+    posted_date: "2025-01-07",
+    match_score: 78
+  },
+  {
+    id: "9",
+    title: "Senior Director of Platform",
+    company: "Salesforce",
+    location: "New York, NY",
+    type: "full-time",
+    experience_level: "executive",
+    salary_range: "$250K - $350K",
+    required_skills: ["Platform Strategy & Scaling", "Enterprise SaaS", "Product Road mapping & Prioritization", "Cross-Functional Leadership"],
+    preferred_skills: ["AI & Data-Driven Innovation", "Customer Experience (CX) Engagement & Storytelling", "Analytics Integration"],
+    description: "Drive platform evolution and scalability initiatives...",
+    posted_date: "2025-01-06",
     match_score: 90
   },
   {
-    id: "6",
-    title: "DevOps Engineer",
-    company: "Amazon",
+    id: "10",
+    title: "Head of Product Innovation",
+    company: "Databricks",
     location: "Seattle, WA",
     type: "full-time",
-    experience_level: "senior",
-    salary_range: "$150K - $250K",
-    required_skills: ["AWS", "Docker", "Kubernetes", "CI/CD"],
-    preferred_skills: ["Terraform", "Python", "Monitoring", "Security"],
-    description: "Manage cloud infrastructure and deployment pipelines...",
-    posted_date: "2025-01-07",
-    match_score: 65
+    experience_level: "executive",
+    salary_range: "$270K - $390K",
+    required_skills: ["Customer-Centric Innovation", "AI & Data-Driven Innovation", "Product Management", "Strategic Product Vision"],
+    preferred_skills: ["Market Research", "Go-to-Market Strategy", "Platform Strategy & Scaling"],
+    description: "Lead breakthrough product innovations in data and AI space...",
+    posted_date: "2025-01-05",
+    match_score: 93
   }
 ];
 
@@ -146,10 +202,28 @@ export class JobMatchingService {
 
       // Filter jobs that match target roles
       const matchingJobs = companyJobs.filter(job => {
-        return targetRoles.some(role => 
-          job.title.toLowerCase().includes(role.toLowerCase()) ||
-          role.toLowerCase().includes(job.title.toLowerCase())
-        );
+        // More flexible role matching - check if any target role keywords appear in job title
+        const jobTitleLower = job.title.toLowerCase();
+        const hasRoleMatch = targetRoles.some(role => {
+          const roleKeywords = role.toLowerCase().split('-');
+          // Check if job title contains the key role terms
+          return roleKeywords.some(keyword => {
+            if (keyword === 'senior' || keyword === 'director' || keyword === 'vp' || keyword === 'head') {
+              return jobTitleLower.includes(keyword);
+            }
+            if (keyword === 'product') {
+              return jobTitleLower.includes('product');
+            }
+            // Handle other specific role matching
+            return jobTitleLower.includes(keyword);
+          });
+        });
+        
+        // Also check if experience level matches
+        const experienceMatch = job.experience_level === experienceLevel || 
+                              (experienceLevel === 'executive' && job.experience_level === 'senior');
+        
+        return hasRoleMatch && experienceMatch;
       });
 
       // Calculate skills gap
