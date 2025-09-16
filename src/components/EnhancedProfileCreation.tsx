@@ -46,6 +46,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   const [skillLevel, setSkillLevel] = useState(5);
   const [bulkSkillsInput, setBulkSkillsInput] = useState("");
   const [bulkLevel, setBulkLevel] = useState(5);
+  const [hasExistingProfile, setHasExistingProfile] = useState(false);
 
   // Load existing profile data
   const loadExistingProfile = async () => {
@@ -63,6 +64,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
       if (profileError) throw profileError;
 
       if (profile) {
+        setHasExistingProfile(true);
         setName(profile.name || "");
         setEmail(profile.email || user.email || "");
         setCurrentRole(profile.current_role || "");
@@ -88,6 +90,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
           })));
         }
       } else {
+        setHasExistingProfile(false);
         // Set default email from auth user
         setEmail(user.email || "");
       }
@@ -306,8 +309,10 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
       }
 
       toast({
-        title: "Profile Created!",
-        description: "Your profile has been created successfully. Analyzing your skills...",
+        title: hasExistingProfile ? "Profile Updated!" : "Profile Created!",
+        description: hasExistingProfile 
+          ? "Your profile has been updated successfully. Running fresh analysis..." 
+          : "Your profile has been created successfully. Analyzing your skills...",
       });
 
       setTimeout(() => onComplete(), 2000);
@@ -345,10 +350,17 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
         <div className="max-w-2xl mx-auto">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold mb-4">
-              Create Your <span className="gradient-text">AI-Enhanced Profile</span>
+              {hasExistingProfile ? (
+                <>Update Your <span className="gradient-text">AI-Enhanced Profile</span></>
+              ) : (
+                <>Create Your <span className="gradient-text">AI-Enhanced Profile</span></>
+              )}
             </h1>
             <p className="text-muted-foreground">
-              Tell us about yourself to get personalized skill recommendations and AI-powered insights
+              {hasExistingProfile 
+                ? "Update your information to get fresh personalized skill recommendations and AI-powered insights"
+                : "Tell us about yourself to get personalized skill recommendations and AI-powered insights"
+              }
             </p>
             <div className="flex justify-center mt-6">
               <div className="flex items-center gap-2">
@@ -771,7 +783,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                   onClick={handleNext}
                   disabled={!isStepValid()}
                 >
-                  {currentStep === 3 ? "Create Profile" : "Next"}
+                  {currentStep === 3 ? (hasExistingProfile ? "Start Analysis" : "Create Profile") : "Next"}
                 </Button>
               </div>
             </CardContent>
