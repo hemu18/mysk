@@ -143,9 +143,13 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
       }
     } catch (error) {
       console.error('Generation error:', error);
+      const message =
+        typeof (error as any)?.message === 'string' && (error as any).message.toLowerCase().includes('quota')
+          ? 'AI quota exceeded. Please try again later or continue without AI.'
+          : `Failed to generate ${contentType === 'bio' ? 'bio' : 'career goals'}.`;
       toast({
         title: "Generation failed",
-        description: `Failed to generate ${contentType === 'bio' ? 'bio' : 'career goals'}`,
+        description: message,
         variant: "destructive",
       });
     } finally {
@@ -166,21 +170,24 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('No user found');
 
-      // Create profile
+      // Create or update profile (upsert on user_id)
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .upsert({
-          user_id: user.id,
-          name,
-          email,
-          bio,
-          career_goals: careerGoals,
-          experience_level: experienceLevel,
-          current_role: currentRole,
-          target_role: targetRole,
-          industry,
-          profile_document_url: uploadedFile ? `${user.id}/profile-${Date.now()}.${uploadedFile.name.split('.').pop()}` : null
-        })
+        .upsert(
+          {
+            user_id: user.id,
+            name,
+            email,
+            bio,
+            career_goals: careerGoals,
+            experience_level: experienceLevel,
+            current_role: currentRole,
+            target_role: targetRole,
+            industry,
+            profile_document_url: uploadedFile ? `${user.id}/profile-${Date.now()}.${uploadedFile.name.split('.').pop()}` : null
+          },
+          { onConflict: 'user_id' }
+        )
         .select('id')
         .single();
 

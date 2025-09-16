@@ -172,9 +172,13 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
       }
     } catch (error) {
       console.error('Analysis error:', error);
+      const message =
+        typeof (error as any)?.message === 'string' && (error as any).message.toLowerCase().includes('quota')
+          ? 'AI quota exceeded. Please try again later or continue without AI.'
+          : 'Failed to analyze skills. Please try again.';
       toast({
         title: "Analysis failed",
-        description: "Failed to analyze skills. Please try again.",
+        description: message,
         variant: "destructive",
       });
     } finally {
