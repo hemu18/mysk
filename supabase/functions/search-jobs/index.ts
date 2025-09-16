@@ -227,15 +227,22 @@ function generateMockGlassdoorJobs(company: string, targetRoles: string[]): JobO
 
 function generateJobTitle(role: string): string {
   const roleMap: Record<string, string[]> = {
+    // Engineering
     "senior-software-engineer": ["Senior Software Engineer", "Senior Software Developer", "Staff Software Engineer"],
     "product-manager": ["Product Manager", "Senior Product Manager", "Principal Product Manager"],
     "data-scientist": ["Data Scientist", "Senior Data Scientist", "Lead Data Scientist"],
     "frontend-developer": ["Frontend Developer", "Senior Frontend Engineer", "UI Engineer"],
     "backend-developer": ["Backend Developer", "Backend Engineer", "API Developer"],
-    "fullstack-developer": ["Full Stack Developer", "Full Stack Engineer", "Software Engineer"]
+    "fullstack-developer": ["Full Stack Developer", "Full Stack Engineer", "Software Engineer"],
+    // Product leadership roles
+    "vp-product": ["VP of Product", "Vice President of Product", "VP Product Management"],
+    "head-of-product": ["Head of Product", "Head of Product Management", "Product Lead"],
+    "director-product": ["Director of Product", "Director of Product Management", "Product Director"],
+    "senior-director-product": ["Senior Director of Product", "Sr. Director Product Management", "Senior Director, Product"],
+    "chief-product-officer": ["Chief Product Officer", "CPO"]
   };
   
-  const titles = roleMap[role] || ["Software Engineer", "Developer", "Engineer"];
+  const titles = roleMap[role] || ["Product Manager", "Product Management Lead", "Product Leader"];
   return titles[Math.floor(Math.random() * titles.length)];
 }
 

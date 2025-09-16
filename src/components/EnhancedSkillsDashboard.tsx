@@ -435,7 +435,9 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
         profile.target_companies,
         targetRoles,
         userSkills,
-        profile.experience_level
+        profile.experience_level,
+        (profile as any)?.current_location,
+        (profile as any)?.preferred_locations || undefined
       );
       
       console.log('Job results:', jobResults);

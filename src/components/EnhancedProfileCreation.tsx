@@ -129,22 +129,39 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   }
 
   const handleSkillAdd = () => {
-    if (newSkill.trim()) {
-      setSkills([...skills, { name: newSkill, level: skillLevel }]);
-      setNewSkill("");
-      setSkillLevel(5);
-    }
+    const name = newSkill.trim();
+    if (!name) return;
+    setSkills((prev) => {
+      const idx = prev.findIndex((s) => s.name.toLowerCase() === name.toLowerCase());
+      if (idx >= 0) {
+        const updated = [...prev];
+        updated[idx] = { ...updated[idx], level: skillLevel };
+        return updated;
+      }
+      return [...prev, { name, level: skillLevel }];
+    });
+    setNewSkill("");
+    setSkillLevel(5);
   };
 
   const handleBulkSkillsAdd = () => {
     if (bulkSkillsInput.trim()) {
-      const newSkills = bulkSkillsInput
+      const seen = new Set<string>(skills.map((s) => s.name.toLowerCase()));
+      const toAdd: Skill[] = [];
+      bulkSkillsInput
         .split(/[,|]/)
-        .map(skill => skill.trim())
-        .filter(skill => skill && !skills.some(existingSkill => existingSkill.name.toLowerCase() === skill.toLowerCase()))
-        .map(skill => ({ name: skill, level: bulkLevel }));
-      
-      setSkills([...skills, ...newSkills]);
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .forEach((raw) => {
+          const key = raw.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            toAdd.push({ name: raw, level: bulkLevel });
+          }
+        });
+      if (toAdd.length > 0) {
+        setSkills((prev) => [...prev, ...toAdd]);
+      }
       setBulkSkillsInput("");
       setBulkLevel(5);
     }
@@ -311,13 +328,23 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
 
       if (profileError) throw profileError;
 
-      // Add skills
-      const skillsData = skills.map(skill => ({
+      // Add skills (deduped) - reset existing to avoid duplicates
+      const dedupedSkillsMap = new Map<string, Skill>();
+      skills.forEach((s) => {
+        const key = s.name.toLowerCase();
+        if (!dedupedSkillsMap.has(key)) {
+          dedupedSkillsMap.set(key, s);
+        }
+      });
+      const skillsData = Array.from(dedupedSkillsMap.values()).map((skill) => ({
         profile_id: profile.id,
         skill_name: skill.name,
         skill_level: skill.level,
-        is_core_skill: skill.level >= 7
+        is_core_skill: skill.level >= 7,
       }));
+
+      // Clear existing skills for this profile to avoid duplicates across saves
+      await supabase.from('skills').delete().eq('profile_id', profile.id);
 
       if (skillsData.length > 0) {
         const { error: skillsError } = await supabase
@@ -961,16 +988,18 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                     </div>
 
                     {/* Skills Display */}
-                    <div className="flex flex-wrap gap-2">
-                      {skills.map((skill, index) => (
-                        <Badge key={index} variant="secondary" className="flex items-center gap-2">
-                          {skill.name} ({skill.level}/10)
-                          <X 
-                            className="h-3 w-3 cursor-pointer hover:text-destructive" 
-                            onClick={() => handleSkillRemove(index)}
-                          />
-                        </Badge>
-                      ))}
+                    <div className="space-y-2">
+                      <Label className="text-sm">Your Skills</Label>
+                      <Textarea
+                        value={
+                          Array.from(new Map(skills.map((s) => [s.name.toLowerCase(), s])).values())
+                            .map((s) => `${s.name} (${s.level}/10)`) 
+                            .join('\n')
+                        }
+                        readOnly
+                        rows={5}
+                        className="resize-none overflow-y-auto"
+                      />
                     </div>
                   </div>
 
