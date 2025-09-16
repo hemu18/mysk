@@ -93,26 +93,53 @@ serve(async (req) => {
                 return jobCompany.includes(company.toLowerCase()) || company.toLowerCase().includes(jobCompany);
               })
               .slice(0, 5) // Limit to 5 jobs per role
-              .map((job: any) => ({
-                id: `jsearch-${company}-${job.job_id || Math.random()}`,
-                title: job.job_title || role,
-                company: job.employer_name || company,
-                location: job.job_city && job.job_state ? `${job.job_city}, ${job.job_state}` : (currentLocation || 'Remote'),
-                type: job.job_employment_type?.toLowerCase() || 'full-time',
-                experience_level: experienceLevel,
-                salary_range: job.job_min_salary && job.job_max_salary 
-                  ? `$${Math.round(job.job_min_salary/1000)}K - $${Math.round(job.job_max_salary/1000)}K`
-                  : 'Competitive salary',
-                required_skills: extractSkillsFromText(job.job_description || '').slice(0, 5),
-                preferred_skills: extractSkillsFromText(job.job_highlights?.Responsibilities?.join(' ') || '').slice(0, 5),
-                description: job.job_description || `${job.job_title} at ${job.employer_name}`,
-                posted_date: job.job_posted_at_datetime_utc ? new Date(job.job_posted_at_datetime_utc).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-                match_score: calculateMatchScore(job, targetRoles, company),
-                source: new URL(job.job_apply_link || '').hostname.replace(/^www\./, '') || 'jsearch',
-                apply_url: job.job_apply_link || job.job_google_link || '#'
-              }));
+              const mappedJobs = data.data
+                .filter((job: any) => {
+                  const jobCompany = (job.employer_name || '').toLowerCase();
+                  return jobCompany.includes(company.toLowerCase()) || company.toLowerCase().includes(jobCompany);
+                })
+                .slice(0, 5)
+                .map((job: any) => {
+                  const applyUrl = job.job_apply_link || job.job_google_link || '#';
+                  let sourceHost = 'jsearch';
+                  try {
+                    const u = new URL(applyUrl);
+                    sourceHost = u.hostname.replace(/^www\./, '') || sourceHost;
+                  } catch {}
+                  const mapped: any = {
+                    id: `jsearch-${company}-${job.job_id || Math.random()}`,
+                    title: job.job_title || role,
+                    company: job.employer_name || company,
+                    location: job.job_city && job.job_state ? `${job.job_city}, ${job.job_state}` : (currentLocation || 'Remote'),
+                    type: job.job_employment_type?.toLowerCase() || 'full-time',
+                    experience_level: experienceLevel,
+                    salary_range: job.job_min_salary && job.job_max_salary 
+                      ? `$${Math.round(job.job_min_salary/1000)}K - $${Math.round(job.job_max_salary/1000)}K`
+                      : 'Competitive salary',
+                    required_skills: extractSkillsFromText(job.job_description || '').slice(0, 5),
+                    preferred_skills: extractSkillsFromText((job.job_highlights?.Responsibilities || []).join(' ') || '').slice(0, 5),
+                    description: job.job_description || `${job.job_title} at ${job.employer_name}`,
+                    posted_date: job.job_posted_at_datetime_utc ? new Date(job.job_posted_at_datetime_utc).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+                    match_score: 0,
+                    source: sourceHost,
+                    apply_url: applyUrl
+                  };
+                  mapped.match_score = calculateMatchScore(mapped, userSkills, targetRoles, currentLocation, preferredLocations);
+                  return mapped;
+                });
 
-            matchingJobs.push(...filteredJobs);
+              // Apply preferred locations filter if provided
+              const filteredByPreferred = (preferredLocations && preferredLocations.length > 0)
+                ? mappedJobs.filter((j: any) => {
+                    const loc = (j.location || '').toLowerCase();
+                    if (loc.includes('remote')) return true;
+                    return preferredLocations.some((pl: string) => loc.includes(pl.toLowerCase()));
+                  })
+                : mappedJobs;
+
+              const jobsForCompany = filteredByPreferred.length > 0 ? filteredByPreferred : mappedJobs;
+
+              matchingJobs.push(...jobsForCompany);
           }
         }
       } catch (error) {
@@ -175,23 +202,7 @@ function extractSkillsFromText(text: string): string[] {
   );
 }
 
-// Calculate match score for a job
-function calculateMatchScore(job: any, targetRoles: string[], company: string): number {
-  let score = 60; // Base score
-  
-  // Check if job title matches target roles
-  const jobTitle = (job.job_title || '').toLowerCase();
-  const roleMatch = targetRoles.some(role => {
-    const roleWords = role.replace('-', ' ').toLowerCase();
-    return jobTitle.includes(roleWords) || roleWords.split(' ').some(word => jobTitle.includes(word));
-  });
-  if (roleMatch) score += 25;
-  
-  // Check if company matches (already filtered, so give bonus)
-  score += 15;
-  
-  return Math.min(score, 100);
-}
+// Removed duplicate calculateMatchScore (consolidated below)
 
 // Mock LinkedIn job search
 async function searchLinkedInJobs(company: string, targetRoles: string[]): Promise<JobOpening[]> {
@@ -424,7 +435,7 @@ function getLocationMatchScore(jobLocation: string, currentLocation?: string, pr
 }
 
 function calculateMatchScore(
-  job: JobOpening, 
+  job: any, 
   userSkills: string[], 
   targetRoles: string[], 
   currentLocation?: string, 
