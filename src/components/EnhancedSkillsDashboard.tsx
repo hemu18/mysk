@@ -90,6 +90,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
   const [companyJobsResults, setCompanyJobsResults] = useState<CompanyJobsResult[]>([]);
   const [jobInsights, setJobInsights] = useState<JobInsights | null>(null);
   const [isLoadingJobs, setIsLoadingJobs] = useState(false);
+  const [expandedCompanies, setExpandedCompanies] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     loadProfileData();
@@ -339,8 +340,42 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
     }
   };
 
+  // Helper function to toggle expanded companies
+  const toggleCompanyExpansion = (companyName: string) => {
+    setExpandedCompanies(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(companyName)) {
+        newSet.delete(companyName);
+      } else {
+        newSet.add(companyName);
+      }
+      return newSet;
+    });
+  };
+
+  // Helper function to check if user has a skill
+  const userHasSkill = (skillName: string) => {
+    return skills.some(skill => 
+      skill.skill_name.toLowerCase() === skillName.toLowerCase()
+    );
+  };
+
+  // Helper function to get skill badge variant based on user skills
+  const getSkillBadgeVariant = (skillName: string, isRequired: boolean = false) => {
+    const hasSkill = userHasSkill(skillName);
+    
+    if (hasSkill && isRequired) {
+      return "default"; // Blue for required skills user has
+    } else if (hasSkill && !isRequired) {
+      return "secondary"; // Gray for preferred skills user has  
+    } else if (!hasSkill && isRequired) {
+      return "destructive"; // Red for required skills user doesn't have
+    } else {
+      return "outline"; // Outline for preferred skills user doesn't have
+    }
+  };
+
   const saveSkillEdit = async () => {
-    if (!editingSkill) return;
 
     try {
       const { error } = await supabase
@@ -1121,9 +1156,29 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                       )}
                                     </div>
                                   </div>
-                                  <Badge variant={job.match_score >= 80 ? "default" : job.match_score >= 60 ? "secondary" : "outline"}>
-                                    {job.match_score}% match
-                                  </Badge>
+                                  <div className="flex flex-col items-end gap-2">
+                                    <Badge variant={job.match_score >= 80 ? "default" : job.match_score >= 60 ? "secondary" : "outline"}>
+                                      {job.match_score}% match
+                                    </Badge>
+                                    {/* Apply button moved here */}
+                                    {job.apply_url && (
+                                      <Button
+                                        asChild
+                                        size="sm"
+                                        className="h-8 px-3 text-xs"
+                                      >
+                                        <a 
+                                          href={job.apply_url} 
+                                          target="_blank" 
+                                          rel="noopener noreferrer"
+                                          className="flex items-center gap-1"
+                                        >
+                                          <ExternalLink className="h-3 w-3" />
+                                          Apply
+                                        </a>
+                                      </Button>
+                                    )}
+                                  </div>
                                 </div>
                                 
                                 <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
@@ -1131,57 +1186,144 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                 </p>
                                 
                                 <div className="space-y-2">
+                                <div>
+                                  <span className="text-sm font-medium">Required Skills: </span>
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {job.required_skills.map((skill, skillIndex) => (
+                                      <Badge 
+                                        key={skillIndex} 
+                                        variant={getSkillBadgeVariant(skill, true)} 
+                                        className="text-xs"
+                                      >
+                                        {skill}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                </div>
+                                {job.preferred_skills.length > 0 && (
                                   <div>
-                                    <span className="text-sm font-medium">Required Skills: </span>
+                                    <span className="text-sm font-medium">Preferred Skills: </span>
                                     <div className="flex flex-wrap gap-1 mt-1">
-                                      {job.required_skills.map((skill, skillIndex) => (
-                                        <Badge key={skillIndex} variant="destructive" className="text-xs">
+                                      {job.preferred_skills.map((skill, skillIndex) => (
+                                        <Badge 
+                                          key={skillIndex} 
+                                          variant={getSkillBadgeVariant(skill, false)} 
+                                          className="text-xs"
+                                        >
                                           {skill}
                                         </Badge>
                                       ))}
                                     </div>
                                   </div>
-                                  {job.preferred_skills.length > 0 && (
-                                    <div>
-                                      <span className="text-sm font-medium">Preferred Skills: </span>
-                                      <div className="flex flex-wrap gap-1 mt-1">
-                                        {job.preferred_skills.map((skill, skillIndex) => (
-                                          <Badge key={skillIndex} variant="secondary" className="text-xs">
-                                            {skill}
-                                          </Badge>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-
-                                {/* Apply button with source link */}
-                                {job.apply_url && (
-                                  <div className="mt-4 pt-3 border-t">
-                                    <Button
-                                      asChild
-                                      className="w-full"
-                                      size="sm"
-                                    >
-                                      <a 
-                                        href={job.apply_url} 
-                                        target="_blank" 
-                                        rel="noopener noreferrer"
-                                        className="flex items-center justify-center gap-2"
-                                      >
-                                        <ExternalLink className="h-4 w-4" />
-                                        Apply on {job.source || 'Job Portal'}
-                                      </a>
-                                    </Button>
-                                  </div>
                                 )}
+                                </div>
                               </div>
                             ))}
                             
                             {companyResult.matching_roles.length > 3 && (
-                              <p className="text-sm text-muted-foreground text-center">
-                                +{companyResult.matching_roles.length - 3} more opportunities available
-                              </p>
+                              <button
+                                onClick={() => toggleCompanyExpansion(companyResult.company)}
+                                className="text-sm text-primary hover:text-primary/80 transition-colors cursor-pointer w-full text-center py-2"
+                              >
+                                {expandedCompanies.has(companyResult.company) 
+                                  ? `Show less` 
+                                  : `+${companyResult.matching_roles.length - 3} more opportunities`
+                                }
+                              </button>
+                            )}
+
+                            {/* Show remaining opportunities when expanded */}
+                            {expandedCompanies.has(companyResult.company) && companyResult.matching_roles.length > 3 && (
+                              <div className="space-y-4 mt-4">
+                                {companyResult.matching_roles.slice(3).map((job, jobIndex) => (
+                                  <div key={`expanded-${jobIndex}`} className="border rounded-lg p-4">
+                                    <div className="flex items-start justify-between mb-2">
+                                      <div>
+                                        <h4 className="font-semibold">{job.title}</h4>
+                                        <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
+                                          <span className="flex items-center gap-1">
+                                            <MapPin className="h-3 w-3" />
+                                            {job.location}
+                                          </span>
+                                          <span className="flex items-center gap-1">
+                                            <Clock className="h-3 w-3" />
+                                            {new Date(job.posted_date).toLocaleDateString()}
+                                          </span>
+                                          {job.salary_range && (
+                                            <span className="text-green-600 font-medium">
+                                              {job.salary_range}
+                                            </span>
+                                          )}
+                                          {job.source && (
+                                            <Badge variant="outline" className="text-xs">
+                                              {job.source}
+                                            </Badge>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <div className="flex flex-col items-end gap-2">
+                                        <Badge variant={job.match_score >= 80 ? "default" : job.match_score >= 60 ? "secondary" : "outline"}>
+                                          {job.match_score}% match
+                                        </Badge>
+                                        {job.apply_url && (
+                                          <Button
+                                            asChild
+                                            size="sm"
+                                            className="h-8 px-3 text-xs"
+                                          >
+                                            <a 
+                                              href={job.apply_url} 
+                                              target="_blank" 
+                                              rel="noopener noreferrer"
+                                              className="flex items-center gap-1"
+                                            >
+                                              <ExternalLink className="h-3 w-3" />
+                                              Apply
+                                            </a>
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </div>
+                                    
+                                    <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
+                                      {job.description}
+                                    </p>
+                                    
+                                    <div className="space-y-2">
+                                      <div>
+                                        <span className="text-sm font-medium">Required Skills: </span>
+                                        <div className="flex flex-wrap gap-1 mt-1">
+                                          {job.required_skills.map((skill, skillIndex) => (
+                                            <Badge 
+                                              key={skillIndex} 
+                                              variant={getSkillBadgeVariant(skill, true)} 
+                                              className="text-xs"
+                                            >
+                                              {skill}
+                                            </Badge>
+                                          ))}
+                                        </div>
+                                      </div>
+                                      {job.preferred_skills.length > 0 && (
+                                        <div>
+                                          <span className="text-sm font-medium">Preferred Skills: </span>
+                                          <div className="flex flex-wrap gap-1 mt-1">
+                                            {job.preferred_skills.map((skill, skillIndex) => (
+                                              <Badge 
+                                                key={skillIndex} 
+                                                variant={getSkillBadgeVariant(skill, false)} 
+                                                className="text-xs"
+                                              >
+                                                {skill}
+                                              </Badge>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
                             )}
                           </div>
                         )}
