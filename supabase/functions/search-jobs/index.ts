@@ -33,6 +33,15 @@ interface CompanyJobsResult {
   };
 }
 
+interface SearchJobsRequest {
+  targetCompanies: string[];
+  targetRoles: string[];
+  userSkills: string[];
+  experienceLevel: string;
+  currentLocation?: string;
+  preferredLocations?: string[];
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -40,286 +49,333 @@ serve(async (req) => {
   }
 
   try {
-    const { targetCompanies, targetRoles, userSkills, experienceLevel } = await req.json()
+    const { targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations } = await req.json() as SearchJobsRequest;
 
-    console.log('Job search request:', { targetCompanies, targetRoles, userSkills, experienceLevel })
+    console.log('Job search request:', { targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations });
 
-    const results: CompanyJobsResult[] = []
+    const results: CompanyJobsResult[] = [];
 
     // Search each target company
     for (const company of targetCompanies) {
-      console.log(`Searching jobs for ${company}...`)
+      console.log(`Searching jobs for ${company}...`);
       
-      const companyJobs: JobOpening[] = []
+      // Search across multiple platforms
+      const [linkedinJobs, indeedJobs, glassdoorJobs] = await Promise.all([
+        searchLinkedInJobs(company, targetRoles),
+        searchIndeedJobs(company, targetRoles),
+        searchGlassdoorJobs(company, targetRoles)
+      ]);
       
-      // Search LinkedIn Jobs
-      const linkedinJobs = await searchLinkedInJobs(company, targetRoles, experienceLevel)
-      companyJobs.push(...linkedinJobs)
+      // Combine all jobs
+      const allJobs = [...linkedinJobs, ...indeedJobs, ...glassdoorJobs];
       
-      // Search Indeed
-      const indeedJobs = await searchIndeedJobs(company, targetRoles, experienceLevel)
-      companyJobs.push(...indeedJobs)
-      
-      // Search Glassdoor
-      const glassdoorJobs = await searchGlassdoorJobs(company, targetRoles, experienceLevel)
-      companyJobs.push(...glassdoorJobs)
-
-      // Calculate match scores and skills gap
-      const matchingJobs = companyJobs.map(job => ({
+      // Calculate match scores and filter
+      const jobsWithScores = allJobs.map(job => ({
         ...job,
-        match_score: calculateMatchScore(job, userSkills, targetRoles)
-      })).filter(job => job.match_score > 50) // Only show jobs with >50% match
+        match_score: calculateMatchScore(job, userSkills, targetRoles, currentLocation, preferredLocations)
+      })).filter(job => job.match_score > 50);
+      
+      // Sort by location preference first, then match score
+      jobsWithScores.sort((a, b) => {
+        const aLocationMatch = getLocationMatchScore(a.location, currentLocation, preferredLocations);
+        const bLocationMatch = getLocationMatchScore(b.location, currentLocation, preferredLocations);
+        
+        if (aLocationMatch !== bLocationMatch) {
+          return bLocationMatch - aLocationMatch; // Higher location match first
+        }
+        
+        return b.match_score - a.match_score; // Then by match score
+      });
       
       // Calculate skills gap
-      const allRequiredSkills = [...new Set(matchingJobs.flatMap(job => job.required_skills))]
-      const allPreferredSkills = [...new Set(matchingJobs.flatMap(job => job.preferred_skills))]
+      const requiredSkills = [...new Set(jobsWithScores.flatMap(job => job.required_skills))];
+      const preferredSkills = [...new Set(jobsWithScores.flatMap(job => job.preferred_skills))];
       
-      const userSkillsLower = userSkills.map((s: string) => s.toLowerCase())
-      const missingSkills = allRequiredSkills.filter(skill => 
+      const userSkillsLower = userSkills.map(s => s.toLowerCase());
+      const missingSkills = requiredSkills.filter(skill => 
         !userSkillsLower.includes(skill.toLowerCase())
-      )
-      const skillsToImprove = allPreferredSkills.filter(skill => 
+      );
+      const skillsToImprove = preferredSkills.filter(skill => 
         !userSkillsLower.includes(skill.toLowerCase())
-      )
-
+      );
+      
       results.push({
         company,
-        total_openings: companyJobs.length,
-        matching_roles: matchingJobs.sort((a, b) => b.match_score - a.match_score),
+        total_openings: allJobs.length,
+        matching_roles: jobsWithScores,
         skills_gap: {
           missing_skills: missingSkills.slice(0, 5),
           skills_to_improve: skillsToImprove.slice(0, 5)
         }
-      })
+      });
     }
 
-    console.log(`Found ${results.reduce((sum, r) => sum + r.matching_roles.length, 0)} matching jobs`)
-
-    return new Response(
-      JSON.stringify({ success: true, results }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return new Response(JSON.stringify({ success: true, results }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
 
   } catch (error) {
-    console.error('Job search error:', error)
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
-    )
+    console.error('Search error:', error);
+    return new Response(JSON.stringify({ 
+      success: false, 
+      error: error.message 
+    }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
-})
+});
 
-async function searchLinkedInJobs(company: string, targetRoles: string[], experienceLevel: string): Promise<JobOpening[]> {
-  try {
-    const jobs: JobOpening[] = []
-    
-    for (const role of targetRoles) {
-      const roleTitle = role.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-      
-      // Construct LinkedIn search URL
-      const searchQuery = encodeURIComponent(`${roleTitle} ${company}`)
-      const linkedinUrl = `https://www.linkedin.com/jobs/search/?keywords=${searchQuery}&location=United%20States&f_C=${encodeURIComponent(company)}`
-      
-      // For now, return structured mock data that simulates real LinkedIn results
-      // In production, you'd use LinkedIn's API or careful web scraping
-      const mockLinkedInJobs = generateMockLinkedInJobs(company, roleTitle, linkedinUrl)
-      jobs.push(...mockLinkedInJobs)
-    }
-    
-    return jobs
-  } catch (error) {
-    console.error(`Error searching LinkedIn for ${company}:`, error)
-    return []
-  }
+// Mock LinkedIn job search
+async function searchLinkedInJobs(company: string, targetRoles: string[]): Promise<JobOpening[]> {
+  await new Promise(resolve => setTimeout(resolve, 200));
+  return generateMockLinkedInJobs(company, targetRoles);
 }
 
-async function searchIndeedJobs(company: string, targetRoles: string[], experienceLevel: string): Promise<JobOpening[]> {
-  try {
-    const jobs: JobOpening[] = []
-    
-    for (const role of targetRoles) {
-      const roleTitle = role.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-      
-      // Construct Indeed search URL
-      const searchQuery = encodeURIComponent(`${roleTitle} ${company}`)
-      const indeedUrl = `https://www.indeed.com/jobs?q=${searchQuery}&l=United+States`
-      
-      // Generate mock Indeed results
-      const mockIndeedJobs = generateMockIndeedJobs(company, roleTitle, indeedUrl)
-      jobs.push(...mockIndeedJobs)
-    }
-    
-    return jobs
-  } catch (error) {
-    console.error(`Error searching Indeed for ${company}:`, error)
-    return []
-  }
+// Mock Indeed job search
+async function searchIndeedJobs(company: string, targetRoles: string[]): Promise<JobOpening[]> {
+  await new Promise(resolve => setTimeout(resolve, 300));
+  return generateMockIndeedJobs(company, targetRoles);
 }
 
-async function searchGlassdoorJobs(company: string, targetRoles: string[], experienceLevel: string): Promise<JobOpening[]> {
-  try {
-    const jobs: JobOpening[] = []
-    
-    for (const role of targetRoles) {
-      const roleTitle = role.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-      
-      // Construct Glassdoor search URL
-      const searchQuery = encodeURIComponent(`${roleTitle}`)
-      const glassdoorUrl = `https://www.glassdoor.com/Job/jobs.htm?sc.keyword=${searchQuery}&locT=C&locId=1147401&jobType=fulltime&fromAge=1&minSalary=0&includeNoSalaryJobs=true&radius=25&cityId=-1&minRating=0.0&industryId=-1&sgocId=-1&seniorityType=all&companyId=-1&employerSizes=0&applicationType=0&remoteWorkType=0`
-      
-      // Generate mock Glassdoor results
-      const mockGlassdoorJobs = generateMockGlassdoorJobs(company, roleTitle, glassdoorUrl)
-      jobs.push(...mockGlassdoorJobs)
-    }
-    
-    return jobs
-  } catch (error) {
-    console.error(`Error searching Glassdoor for ${company}:`, error)
-    return []
-  }
+// Mock Glassdoor job search
+async function searchGlassdoorJobs(company: string, targetRoles: string[]): Promise<JobOpening[]> {
+  await new Promise(resolve => setTimeout(resolve, 250));
+  return generateMockGlassdoorJobs(company, targetRoles);
 }
 
-function generateMockLinkedInJobs(company: string, role: string, sourceUrl: string): JobOpening[] {
-  const today = new Date()
-  const jobId = `linkedin-${company.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`
+function generateMockLinkedInJobs(company: string, targetRoles: string[]): JobOpening[] {
+  const jobs: JobOpening[] = [];
+  const jobCount = Math.floor(Math.random() * 5) + 3; // 3-7 jobs
   
-  return [{
-    id: jobId,
-    title: `${role} - ${company}`,
-    company: company,
-    location: getCompanyLocation(company),
-    type: "full-time",
-    experience_level: "executive",
-    salary_range: getSalaryRange(role),
-    required_skills: getRequiredSkills(role),
-    preferred_skills: getPreferredSkills(role),
-    description: `We are looking for an experienced ${role} to join our team at ${company}. This is a great opportunity to make a significant impact...`,
-    posted_date: formatDate(new Date(today.getTime() - Math.floor(Math.random() * 7) * 24 * 60 * 60 * 1000)),
-    match_score: 0, // Will be calculated later
-    source: "LinkedIn",
-    apply_url: sourceUrl
-  }]
+  for (let i = 0; i < jobCount; i++) {
+    const role = targetRoles[Math.floor(Math.random() * targetRoles.length)];
+    jobs.push({
+      id: `linkedin-${company}-${i}`,
+      title: generateJobTitle(role),
+      company: company,
+      location: getCompanyLocation(company),
+      type: "full-time",
+      experience_level: "senior",
+      salary_range: getSalaryRange(company, role),
+      required_skills: getRequiredSkills(role),
+      preferred_skills: getPreferredSkills(role),
+      description: `${generateJobTitle(role)} position at ${company}. Join our team and make an impact with cutting-edge technology.`,
+      posted_date: formatDate(new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000)),
+      match_score: 0, // Will be calculated later
+      source: "LinkedIn",
+      apply_url: `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(generateJobTitle(role) + ' ' + company)}`
+    });
+  }
+  
+  return jobs;
 }
 
-function generateMockIndeedJobs(company: string, role: string, sourceUrl: string): JobOpening[] {
-  const today = new Date()
-  const jobId = `indeed-${company.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`
+function generateMockIndeedJobs(company: string, targetRoles: string[]): JobOpening[] {
+  const jobs: JobOpening[] = [];
+  const jobCount = Math.floor(Math.random() * 4) + 2; // 2-5 jobs
   
-  return [{
-    id: jobId,
-    title: `${role} Position at ${company}`,
-    company: company,
-    location: getCompanyLocation(company),
-    type: "full-time",
-    experience_level: "executive",
-    salary_range: getSalaryRange(role),
-    required_skills: getRequiredSkills(role),
-    preferred_skills: getPreferredSkills(role),
-    description: `${company} is seeking a talented ${role} to drive product strategy and execution...`,
-    posted_date: formatDate(new Date(today.getTime() - Math.floor(Math.random() * 10) * 24 * 60 * 60 * 1000)),
-    match_score: 0, // Will be calculated later
-    source: "Indeed",
-    apply_url: sourceUrl
-  }]
+  for (let i = 0; i < jobCount; i++) {
+    const role = targetRoles[Math.floor(Math.random() * targetRoles.length)];
+    jobs.push({
+      id: `indeed-${company}-${i}`,
+      title: generateJobTitle(role),
+      company: company,
+      location: getCompanyLocation(company),
+      type: Math.random() > 0.7 ? "contract" : "full-time",
+      experience_level: "mid",
+      salary_range: getSalaryRange(company, role),
+      required_skills: getRequiredSkills(role),
+      preferred_skills: getPreferredSkills(role),
+      description: `Exciting ${generateJobTitle(role)} opportunity at ${company}. We're looking for talented individuals to drive innovation.`,
+      posted_date: formatDate(new Date(Date.now() - Math.random() * 14 * 24 * 60 * 60 * 1000)),
+      match_score: 0,
+      source: "Indeed",
+      apply_url: `https://www.indeed.com/jobs?q=${encodeURIComponent(generateJobTitle(role) + ' ' + company)}`
+    });
+  }
+  
+  return jobs;
 }
 
-function generateMockGlassdoorJobs(company: string, role: string, sourceUrl: string): JobOpening[] {
-  const today = new Date()
-  const jobId = `glassdoor-${company.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`
+function generateMockGlassdoorJobs(company: string, targetRoles: string[]): JobOpening[] {
+  const jobs: JobOpening[] = [];
+  const jobCount = Math.floor(Math.random() * 3) + 1; // 1-3 jobs
   
-  return [{
-    id: jobId,
-    title: `Senior ${role} - ${company}`,
-    company: company,
-    location: getCompanyLocation(company),
-    type: "full-time", 
-    experience_level: "executive",
-    salary_range: getSalaryRange(role),
-    required_skills: getRequiredSkills(role),
-    preferred_skills: getPreferredSkills(role),
-    description: `Join ${company} as a ${role} and lead strategic initiatives that drive business growth...`,
-    posted_date: formatDate(new Date(today.getTime() - Math.floor(Math.random() * 5) * 24 * 60 * 60 * 1000)),
-    match_score: 0, // Will be calculated later
-    source: "Glassdoor",
-    apply_url: sourceUrl
-  }]
+  for (let i = 0; i < jobCount; i++) {
+    const role = targetRoles[Math.floor(Math.random() * targetRoles.length)];
+    jobs.push({
+      id: `glassdoor-${company}-${i}`,
+      title: generateJobTitle(role),
+      company: company,
+      location: getCompanyLocation(company),
+      type: "full-time",
+      experience_level: "senior",
+      salary_range: getSalaryRange(company, role),
+      required_skills: getRequiredSkills(role),
+      preferred_skills: getPreferredSkills(role),
+      description: `Join ${company} as a ${generateJobTitle(role)}. Great benefits, competitive salary, and growth opportunities.`,
+      posted_date: formatDate(new Date(Date.now() - Math.random() * 10 * 24 * 60 * 60 * 1000)),
+      match_score: 0,
+      source: "Glassdoor",
+      apply_url: `https://www.glassdoor.com/Job/jobs.htm?sc.keyword=${encodeURIComponent(generateJobTitle(role) + ' ' + company)}`
+    });
+  }
+  
+  return jobs;
+}
+
+function generateJobTitle(role: string): string {
+  const roleMap: Record<string, string[]> = {
+    "senior-software-engineer": ["Senior Software Engineer", "Senior Software Developer", "Staff Software Engineer"],
+    "product-manager": ["Product Manager", "Senior Product Manager", "Principal Product Manager"],
+    "data-scientist": ["Data Scientist", "Senior Data Scientist", "Lead Data Scientist"],
+    "frontend-developer": ["Frontend Developer", "Senior Frontend Engineer", "UI Engineer"],
+    "backend-developer": ["Backend Developer", "Backend Engineer", "API Developer"],
+    "fullstack-developer": ["Full Stack Developer", "Full Stack Engineer", "Software Engineer"]
+  };
+  
+  const titles = roleMap[role] || ["Software Engineer", "Developer", "Engineer"];
+  return titles[Math.floor(Math.random() * titles.length)];
 }
 
 function getCompanyLocation(company: string): string {
-  const locations: Record<string, string> = {
-    'microsoft': 'Redmond, WA',
-    'google': 'Mountain View, CA',
-    'linkedin': 'Sunnyvale, CA',
-    'salesforce': 'San Francisco, CA',
-    'meta': 'Menlo Park, CA',
-    'apple': 'Cupertino, CA',
-    'amazon': 'Seattle, WA',
-    'netflix': 'Los Gatos, CA',
-    'uber': 'San Francisco, CA',
-    'airbnb': 'San Francisco, CA',
-    'mckinsey': 'New York, NY',
-    'kpmg': 'New York, NY',
-    'deloitte': 'New York, NY',
-    'pwc': 'New York, NY'
-  }
-  return locations[company.toLowerCase()] || 'United States'
+  const locations: Record<string, string[]> = {
+    "google": ["Mountain View, CA", "New York, NY", "Austin, TX", "Seattle, WA"],
+    "microsoft": ["Redmond, WA", "Seattle, WA", "San Francisco, CA", "Austin, TX"],
+    "apple": ["Cupertino, CA", "Austin, TX", "Seattle, WA"],
+    "amazon": ["Seattle, WA", "Austin, TX", "Boston, MA", "New York, NY"],
+    "meta": ["Menlo Park, CA", "Seattle, WA", "Austin, TX", "New York, NY"],
+    "netflix": ["Los Gatos, CA", "Los Angeles, CA", "New York, NY"],
+    "salesforce": ["San Francisco, CA", "New York, NY", "Chicago, IL", "Atlanta, GA"],
+    "uber": ["San Francisco, CA", "New York, NY", "Austin, TX"],
+    "airbnb": ["San Francisco, CA", "New York, NY", "Portland, OR"],
+    "spotify": ["New York, NY", "Boston, MA", "Los Angeles, CA"],
+    "dropbox": ["San Francisco, CA", "Austin, TX", "Seattle, WA"],
+    "slack": ["San Francisco, CA", "New York, NY", "Denver, CO"],
+    "zoom": ["San Jose, CA", "Austin, TX", "Denver, CO"],
+    "surveymonkey": ["San Mateo, CA", "Austin, TX", "Portland, OR"],
+    "optum": ["Minneapolis, MN", "Boston, MA", "Austin, TX", "Remote"]
+  };
+  
+  const companyLocations = locations[company.toLowerCase()] || ["San Francisco, CA", "New York, NY", "Austin, TX", "Remote"];
+  return companyLocations[Math.floor(Math.random() * companyLocations.length)];
 }
 
-function getSalaryRange(role: string): string {
-  if (role.toLowerCase().includes('vp') || role.toLowerCase().includes('vice president')) {
-    return '$280K - $450K'
-  }
-  if (role.toLowerCase().includes('director') || role.toLowerCase().includes('head')) {
-    return '$220K - $350K'
-  }
-  if (role.toLowerCase().includes('senior')) {
-    return '$180K - $280K'
-  }
-  return '$150K - $250K'
+function getSalaryRange(company: string, role: string): string {
+  const baseSalaries: Record<string, [number, number]> = {
+    "google": [180000, 350000],
+    "microsoft": [160000, 320000],
+    "apple": [170000, 340000],
+    "amazon": [150000, 300000],
+    "meta": [190000, 380000],
+    "netflix": [200000, 400000]
+  };
+  
+  const [min, max] = baseSalaries[company.toLowerCase()] || [120000, 250000];
+  return `$${min.toLocaleString()} - $${max.toLocaleString()}`;
 }
 
 function getRequiredSkills(role: string): string[] {
-  const baseSkills = ['Product Management', 'Strategic Planning', 'Leadership']
+  const skillMap: Record<string, string[]> = {
+    "senior-software-engineer": ["JavaScript", "Python", "System Design", "APIs", "Database Design"],
+    "product-manager": ["Product Strategy", "Analytics", "User Research", "Roadmapping", "Stakeholder Management"],
+    "data-scientist": ["Python", "SQL", "Machine Learning", "Statistics", "Data Visualization"],
+    "frontend-developer": ["React", "JavaScript", "CSS", "HTML", "UI/UX Design"],
+    "backend-developer": ["Python", "Java", "APIs", "Database Design", "System Architecture"],
+    "fullstack-developer": ["JavaScript", "React", "Node.js", "Database Design", "APIs"]
+  };
   
-  if (role.toLowerCase().includes('director') || role.toLowerCase().includes('vp')) {
-    return [...baseSkills, 'Team Leadership', 'Stakeholder Management', 'Budget Management']
-  }
-  if (role.toLowerCase().includes('senior')) {
-    return [...baseSkills, 'Cross-functional Collaboration', 'Data Analysis']
-  }
-  return baseSkills
+  return skillMap[role] || ["JavaScript", "Python", "Problem Solving", "Teamwork"];
 }
 
 function getPreferredSkills(role: string): string[] {
-  return ['AI/ML', 'Data Analytics', 'Agile/Scrum', 'Customer Research', 'Market Analysis']
+  const skillMap: Record<string, string[]> = {
+    "senior-software-engineer": ["AWS", "Docker", "Kubernetes", "GraphQL", "TypeScript"],
+    "product-manager": ["SQL", "A/B Testing", "Figma", "Jira", "Customer Success"],
+    "data-scientist": ["AWS", "TensorFlow", "PyTorch", "Spark", "Tableau"],
+    "frontend-developer": ["TypeScript", "Next.js", "GraphQL", "Testing", "Performance Optimization"],
+    "backend-developer": ["AWS", "Docker", "Redis", "Microservices", "GraphQL"],
+    "fullstack-developer": ["TypeScript", "AWS", "Docker", "Testing", "DevOps"]
+  };
+  
+  return skillMap[role] || ["Git", "Agile", "Communication", "Leadership"];
 }
 
-function calculateMatchScore(job: JobOpening, userSkills: string[], targetRoles: string[]): number {
-  let score = 0
-  const maxScore = 100
+function getLocationMatchScore(jobLocation: string, currentLocation?: string, preferredLocations?: string[]): number {
+  if (!currentLocation && !preferredLocations) return 0;
   
-  // Role match (40% of score)
-  const roleMatch = targetRoles.some(role => 
-    job.title.toLowerCase().includes(role.toLowerCase().replace(/-/g, ' '))
-  )
-  if (roleMatch) score += 40
-  
-  // Skills match (60% of score)  
-  const allJobSkills = [...job.required_skills, ...job.preferred_skills]
-  const userSkillsLower = userSkills.map(s => s.toLowerCase())
-  const matchedSkills = allJobSkills.filter(skill => 
-    userSkillsLower.some(userSkill => 
-      userSkill.includes(skill.toLowerCase()) || skill.toLowerCase().includes(userSkill)
-    )
-  )
-  
-  if (allJobSkills.length > 0) {
-    score += (matchedSkills.length / allJobSkills.length) * 60
+  // Perfect match with current location
+  if (currentLocation && jobLocation.toLowerCase().includes(currentLocation.toLowerCase())) {
+    return 100;
   }
   
-  return Math.round(Math.min(score, maxScore))
+  // Match with preferred locations
+  if (preferredLocations) {
+    for (const preferred of preferredLocations) {
+      if (jobLocation.toLowerCase().includes(preferred.toLowerCase())) {
+        return 80;
+      }
+    }
+  }
+  
+  // Remote jobs get moderate score
+  if (jobLocation.toLowerCase().includes('remote')) {
+    return 60;
+  }
+  
+  // Same state/region gets lower score
+  if (currentLocation) {
+    const currentState = currentLocation.split(',')[1]?.trim();
+    const jobState = jobLocation.split(',')[1]?.trim();
+    if (currentState && jobState && currentState.toLowerCase() === jobState.toLowerCase()) {
+      return 40;
+    }
+  }
+  
+  return 0;
+}
+
+function calculateMatchScore(
+  job: JobOpening, 
+  userSkills: string[], 
+  targetRoles: string[], 
+  currentLocation?: string, 
+  preferredLocations?: string[]
+): number {
+  let score = 0;
+  
+  // Role match (40% weight)
+  const jobTitleLower = job.title.toLowerCase();
+  const roleMatch = targetRoles.some(role => {
+    const roleKeywords = role.toLowerCase().split('-');
+    return roleKeywords.some(keyword => jobTitleLower.includes(keyword));
+  });
+  
+  if (roleMatch) {
+    score += 40;
+  }
+  
+  // Skills match (40% weight)
+  const allJobSkills = [...job.required_skills, ...job.preferred_skills];
+  const userSkillsLower = userSkills.map(s => s.toLowerCase());
+  const matchingSkills = allJobSkills.filter(skill => 
+    userSkillsLower.includes(skill.toLowerCase())
+  );
+  
+  const skillMatchPercentage = allJobSkills.length > 0 
+    ? (matchingSkills.length / allJobSkills.length) * 40
+    : 0;
+  
+  score += skillMatchPercentage;
+  
+  // Location match (20% weight)
+  const locationScore = getLocationMatchScore(job.location, currentLocation, preferredLocations);
+  score += (locationScore / 100) * 20;
+  
+  return Math.round(score);
 }
 
 function formatDate(date: Date): string {
-  return date.toISOString().split('T')[0]
+  return date.toISOString().split('T')[0];
 }

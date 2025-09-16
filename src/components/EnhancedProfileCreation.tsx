@@ -11,6 +11,7 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { Plus, X, Upload, Sparkles, FileText, ArrowLeft, User, Briefcase, Target } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { LOCATIONS } from "@/data/locations";
 
 interface Skill {
   name: string;
@@ -47,6 +48,9 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   const [bulkSkillsInput, setBulkSkillsInput] = useState("");
   const [bulkLevel, setBulkLevel] = useState(5);
   const [hasExistingProfile, setHasExistingProfile] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState("");
+  const [preferredLocations, setPreferredLocations] = useState<string[]>([]);
+  const [profileDocumentUrl, setProfileDocumentUrl] = useState<string | null>(null);
 
   // Load existing profile data
   const loadExistingProfile = async () => {
@@ -74,6 +78,9 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
         setExperienceLevel(profile.experience_level || "");
         setBio(profile.bio || "");
         setCareerGoals(profile.career_goals || "");
+        setCurrentLocation(profile.current_location || "");
+        setPreferredLocations(profile.preferred_locations || []);
+        setProfileDocumentUrl(profile.profile_document_url || null);
 
         // Load skills
         const { data: skillsData, error: skillsError } = await supabase
@@ -180,6 +187,16 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
 
       if (uploadError) throw uploadError;
 
+      // Update profile with document URL  
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ profile_document_url: fileName })
+        .eq('user_id', user.id);
+
+      if (updateError) throw updateError;
+
+      setProfileDocumentUrl(fileName);
+
       toast({
         title: "File uploaded successfully",
         description: "Your profile document has been uploaded",
@@ -283,7 +300,9 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
             target_roles: targetRoles,
             target_companies: targetCompanies,
             industry,
-            profile_document_url: uploadedFile ? `${user.id}/profile-${Date.now()}.${uploadedFile.name.split('.').pop()}` : null
+            current_location: currentLocation,
+            preferred_locations: preferredLocations,
+            profile_document_url: profileDocumentUrl
           },
           { onConflict: 'user_id' }
         )
@@ -329,7 +348,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   const isStepValid = () => {
     switch (currentStep) {
       case 1:
-        return name && email && currentRole;
+        return name && email && currentRole && currentLocation;
       case 2:
         return experienceLevel && industry && bio;
       case 3:
@@ -716,6 +735,47 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                     {targetCompanies.length > 0 && (
                       <p className="text-xs text-muted-foreground">
                         {targetCompanies.length}/5 companies selected
+                      </p>
+                    )}
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="currentLocation">Current Location</Label>
+                    <Select onValueChange={setCurrentLocation}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select your current location" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-popover border shadow-md z-50">
+                        {LOCATIONS.map((location) => (
+                          <SelectItem key={location} value={location}>
+                            {location}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Preferred Work Locations</Label>
+                    <MultiSelect
+                      options={LOCATIONS.map(location => ({ value: location, label: location }))}
+                      selected={preferredLocations}
+                      onChange={(values) => {
+                        if (values.length <= 3) {
+                          setPreferredLocations(values);
+                        } else {
+                          toast({
+                            title: "Selection Limit",
+                            description: "You can select maximum 3 preferred locations",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                      placeholder="Select up to 3 preferred locations..."
+                    />
+                    {preferredLocations.length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {preferredLocations.length}/3 locations selected
                       </p>
                     )}
                   </div>

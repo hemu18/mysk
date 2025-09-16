@@ -183,13 +183,15 @@ export class JobMatchingService {
     targetCompanies: string[],
     targetRoles: string[],
     userSkills: string[],
-    experienceLevel: string
+    experienceLevel: string,
+    currentLocation?: string,
+    preferredLocations?: string[]
   ): Promise<CompanyJobsResult[]> {
     try {
       // Import Supabase client
       const { supabase } = await import("@/integrations/supabase/client");
       
-      console.log('Calling real-time job search for:', { targetCompanies, targetRoles, userSkills, experienceLevel });
+      console.log('Calling real-time job search for:', { targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations });
       
       // Call the edge function for real-time job search
       const { data, error } = await supabase.functions.invoke('search-jobs', {
@@ -197,7 +199,9 @@ export class JobMatchingService {
           targetCompanies,
           targetRoles,
           userSkills,
-          experienceLevel
+          experienceLevel,
+          currentLocation,
+          preferredLocations
         }
       });
 
@@ -211,11 +215,11 @@ export class JobMatchingService {
         return data.results;
       } else {
         console.warn('No results from real-time search, falling back to mock data');
-        return await JobMatchingService.getMockResults(targetCompanies, targetRoles, userSkills, experienceLevel);
+        return await JobMatchingService.getMockResults(targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations);
       }
     } catch (error) {
       console.error('Real-time job search failed, using mock data:', error);
-      return await JobMatchingService.getMockResults(targetCompanies, targetRoles, userSkills, experienceLevel);
+      return await JobMatchingService.getMockResults(targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations);
     }
   }
 
@@ -224,7 +228,9 @@ export class JobMatchingService {
     targetCompanies: string[],
     targetRoles: string[],
     userSkills: string[],
-    experienceLevel: string
+    experienceLevel: string,
+    currentLocation?: string,
+    preferredLocations?: string[]
   ): Promise<CompanyJobsResult[]> {
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 1000));

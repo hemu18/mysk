@@ -19,12 +19,14 @@ export type Database = {
           bio: string | null
           career_goals: string | null
           created_at: string | null
+          current_location: string | null
           current_role: string | null
           email: string | null
           experience_level: string | null
           id: string
           industry: string | null
           name: string
+          preferred_locations: string[] | null
           profile_document_url: string | null
           target_companies: string[] | null
           target_role: string | null
@@ -36,12 +38,14 @@ export type Database = {
           bio?: string | null
           career_goals?: string | null
           created_at?: string | null
+          current_location?: string | null
           current_role?: string | null
           email?: string | null
           experience_level?: string | null
           id?: string
           industry?: string | null
           name: string
+          preferred_locations?: string[] | null
           profile_document_url?: string | null
           target_companies?: string[] | null
           target_role?: string | null
@@ -53,12 +57,14 @@ export type Database = {
           bio?: string | null
           career_goals?: string | null
           created_at?: string | null
+          current_location?: string | null
           current_role?: string | null
           email?: string | null
           experience_level?: string | null
           id?: string
           industry?: string | null
           name?: string
+          preferred_locations?: string[] | null
           profile_document_url?: string | null
           target_companies?: string[] | null
           target_role?: string | null
