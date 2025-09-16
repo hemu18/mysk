@@ -32,7 +32,10 @@ import {
   Trash2,
   Settings,
   Building2,
-  MapPin
+  MapPin,
+  FileText,
+  Zap,
+  AlertTriangle
 } from "lucide-react";
 
 interface EnhancedSkillsDashboardProps {
@@ -91,6 +94,12 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
   const [jobInsights, setJobInsights] = useState<JobInsights | null>(null);
   const [isLoadingJobs, setIsLoadingJobs] = useState(false);
   const [expandedCompanies, setExpandedCompanies] = useState<Set<string>>(new Set());
+  
+  // ATS Analyzer state
+  const [selectedJob, setSelectedJob] = useState<JobOpening | null>(null);
+  const [atsAnalysisResult, setAtsAnalysisResult] = useState<any>(null);
+  const [isATSAnalyzing, setIsATSAnalyzing] = useState(false);
+  const [showATSDialog, setShowATSDialog] = useState(false);
 
   useEffect(() => {
     loadProfileData();
@@ -310,6 +319,56 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
     }
   };
 
+  const runATSAnalysis = async (job: JobOpening) => {
+    setIsATSAnalyzing(true);
+    setSelectedJob(job);
+    
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('No session found');
+
+      const { data, error } = await supabase.functions.invoke('ats-analyzer', {
+        body: {
+          jobTitle: job.title,
+          jobDescription: job.description,
+          companyName: job.company
+        },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (error) throw error;
+
+      if (data.success) {
+        setAtsAnalysisResult(data.analysis);
+        setShowATSDialog(true);
+        
+        toast({
+          title: "ATS Analysis Complete!",
+          description: "Your profile has been analyzed against this job posting",
+        });
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (error) {
+      console.error('ATS Analysis error:', error);
+      toast({
+        title: "Analysis failed",
+        description: "Failed to analyze your profile. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsATSAnalyzing(false);
+    }
+  };
+
+  const closeATSDialog = () => {
+    setShowATSDialog(false);
+    setSelectedJob(null);
+    setAtsAnalysisResult(null);
+  };
+
   const editSkill = (skill: Skill) => {
     setEditingSkill(skill);
     setEditSkillName(skill.skill_name);
@@ -376,7 +435,6 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
   };
 
   const saveSkillEdit = async () => {
-
     try {
       const { error } = await supabase
         .from('skills')
@@ -385,11 +443,11 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
           skill_level: editSkillLevel,
           is_core_skill: editSkillLevel >= 7
         })
-        .eq('id', editingSkill.id);
+        .eq('id', editingSkill!.id);
 
       if (error) throw error;
 
-      setSkills(skills.map(s => s.id === editingSkill.id ? {
+      setSkills(skills.map(s => s.id === editingSkill!.id ? {
         ...s,
         skill_name: editSkillName,
         skill_level: editSkillLevel,
@@ -462,7 +520,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
   const getPriorityColor = (priority: string) => {
     switch (priority?.toLowerCase()) {
       case "high": return "destructive";
-      case "medium": return "warning";
+      case "medium": return "outline";
       case "low": return "default";
       default: return "secondary";
     }
@@ -504,14 +562,16 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8">
-          <Button variant="ghost" onClick={onBack} className="mb-8">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Home
-          </Button>
-          <div className="text-center">
-            <h2 className="text-2xl font-bold mb-4">No Profile Found</h2>
-            <p className="text-muted-foreground mb-4">Please create a profile first to see your skill analysis.</p>
-            <Button onClick={onBack}>Create Profile</Button>
+          <div className="flex items-center justify-center min-h-[400px]">
+            <div className="text-center">
+              <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-lg font-medium mb-2">No Profile Found</h3>
+              <p className="text-muted-foreground mb-4">Please create a profile first to access the skills dashboard</p>
+              <Button onClick={onBack}>
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Go Back
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -519,475 +579,229 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-8">
-          <Button variant="ghost" onClick={onBack}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Home
-          </Button>
-          <Button 
-            onClick={runSkillAnalysis} 
-            disabled={isAnalyzing}
-            className="flex items-center gap-2"
-          >
-            {isAnalyzing ? (
-              <><RefreshCw className="h-4 w-4 animate-spin" /> Analyzing...</>
-            ) : (
-              <><Sparkles className="h-4 w-4" /> Analyze Skills</>
-            )}
-          </Button>
-        </div>
-
-        <div className="space-y-8">
+    <TooltipProvider>
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-8">
           {/* Header */}
-          <div className="text-center space-y-4">
-            <h1 className="text-3xl md:text-4xl font-bold">
-              Welcome back, <span className="gradient-text">{profile.name}</span>
-            </h1>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              Real-time analysis for {profile.current_role} → {profile.target_roles?.join(', ') || 'Multiple Roles'} in {profile.industry}
-              {profile.target_companies && profile.target_companies.length > 0 && (
-                <span className="block text-sm mt-1">
-                  Target companies: {profile.target_companies.join(', ')}
-                </span>
-              )}
-            </p>
+          <div className="flex items-center justify-between mb-8">
+            <div className="flex items-center gap-4">
+              <Button variant="outline" onClick={onBack}>
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back
+              </Button>
+              <div>
+                <h1 className="text-3xl font-bold">Skills Dashboard</h1>
+                <p className="text-muted-foreground">
+                  Welcome back, {profile.name} • {profile.current_role}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={runSkillAnalysis}
+                disabled={isAnalyzing || skills.length === 0}
+                className="bg-gradient-primary"
+              >
+                {isAnalyzing ? (
+                  <><RefreshCw className="h-4 w-4 mr-2 animate-spin" /> Analyzing...</>
+                ) : (
+                  <><Brain className="h-4 w-4 mr-2" /> Analyze Skills</>
+                )}
+              </Button>
+            </div>
           </div>
 
-          {/* Market Overview Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 dark:from-green-950 dark:to-green-900 dark:border-green-800">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Current Role</p>
-                    <p className="text-lg font-bold text-green-700 dark:text-green-300">
-                      {profile.current_role || 'Not Set'}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {skills.length} skills tracked
-                    </p>
-                  </div>
-                  <Briefcase className="h-8 w-8 text-green-600" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 dark:from-blue-950 dark:to-blue-900 dark:border-blue-800">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Target Role</p>
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <p className="text-sm font-bold text-blue-700 dark:text-blue-300 truncate max-w-[120px] cursor-help">
-                            {profile.target_roles?.length ? profile.target_roles.join(', ') : 'Not Set'}
-                          </p>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-xs">
-                          <div className="space-y-1">
-                            <p className="font-medium">Target Roles:</p>
-                            {profile.target_roles?.length ? (
-                              <ul className="text-sm space-y-1">
-                                {profile.target_roles.map((role, index) => (
-                                  <li key={index} className="flex items-center gap-2">
-                                    <div className="w-1.5 h-1.5 bg-blue-400 rounded-full"></div>
-                                    {role.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className="text-sm text-muted-foreground">No target roles set</p>
-                            )}
-                          </div>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {profile.target_roles?.length || 0} targets
-                    </p>
-                  </div>
-                  <Target className="h-8 w-8 text-blue-600" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200 dark:from-purple-950 dark:to-purple-900 dark:border-purple-800">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Market Score</p>
-                    <p className="text-lg font-bold text-purple-700 dark:text-purple-300">
-                      {analysisData?.skillAnalysis ? 
-                        `${Math.round(analysisData.skillAnalysis.reduce((acc, skill) => acc + skill.marketDemandScore, 0) / analysisData.skillAnalysis.length)}/100` 
-                        : 'Run Analysis'
-                      }
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {analysisData ? `Avg across ${analysisData.skillAnalysis?.length || 0} skills` : 'No data yet'}
-                    </p>
-                  </div>
-                  <Brain className="h-8 w-8 text-purple-600" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 dark:from-orange-950 dark:to-orange-900 dark:border-orange-800">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Growth Skills</p>
-                    <div className="text-lg font-bold text-orange-700 dark:text-orange-300">
-                      {analysisData?.marketInsights?.growthSkills ? 
-                        analysisData.marketInsights.growthSkills.length
-                        : 'Analyze Skills'
-                      }
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {analysisData?.marketInsights?.growthSkills ? 
-                        `${analysisData.marketInsights.growthSkills.length} skills to develop for target roles` 
-                        : 'Get role-specific insights'
-                      }
-                    </p>
-                  </div>
-                  <TrendingUp className="h-8 w-8 text-orange-600" />
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Source Links */}
-          {analysisData?.sourceLinks && analysisData.sourceLinks.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ExternalLink className="h-5 w-5" />
-                  Live Data Sources
-                </CardTitle>
-                <CardDescription>
-                  Analysis based on real-time market data from these sources
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {analysisData.sourceLinks.map((source, index) => (
-                    <div key={index} className="p-3 border rounded-lg hover:bg-muted/50 transition-colors">
-                      <div className="flex items-start justify-between">
-                        <div className="space-y-1">
-                          <h4 className="font-medium text-sm">{source.title}</h4>
-                          <p className="text-xs text-muted-foreground">{source.description}</p>
-                        </div>
-                        <Button variant="ghost" size="sm" asChild>
-                          <a href={source.url} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Main Analysis */}
-          <Tabs defaultValue="skills" className="w-full">
-            <TabsList className="grid w-full grid-cols-5">
-              <TabsTrigger value="skills">Real-Time Analysis</TabsTrigger>
-              <TabsTrigger value="strengths">Your Skills</TabsTrigger>
-              <TabsTrigger 
-                value="growth" 
-                className="relative overflow-hidden bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border border-amber-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-100 data-[state=active]:to-orange-100 data-[state=active]:text-amber-900 data-[state=active]:border-amber-300 dark:from-amber-950 dark:to-orange-950 dark:border-amber-800 dark:data-[state=active]:from-amber-900 dark:data-[state=active]:to-orange-900"
-              >
-                <span className="relative z-10">Growth Skills</span>
-                <div className="absolute top-1 right-1 w-2 h-2 bg-gradient-to-r from-amber-400 to-orange-400 rounded-full animate-pulse"></div>
-              </TabsTrigger>
-              {profile?.target_companies && profile.target_companies.length > 0 && (
-                <TabsTrigger 
-                  value="opportunities"
-                  className="relative overflow-hidden bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border border-emerald-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-100 data-[state=active]:to-teal-100 data-[state=active]:text-emerald-900 data-[state=active]:border-emerald-300 dark:from-emerald-950 dark:to-teal-950 dark:border-emerald-800 dark:data-[state=active]:from-emerald-900 dark:data-[state=active]:to-teal-900"
-                >
-                  <span className="relative z-10 flex items-center gap-1">
-                    <Building2 className="h-4 w-4" />
-                    Company Opportunities
-                  </span>
-                  <div className="absolute top-1 right-1 w-2 h-2 bg-gradient-to-r from-emerald-400 to-teal-400 rounded-full animate-pulse"></div>
-                </TabsTrigger>
-              )}
-              <TabsTrigger 
-                value="recommendations"
-                className="relative overflow-hidden bg-gradient-to-r from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100 border border-purple-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-100 data-[state=active]:to-pink-100 data-[state=active]:text-purple-900 data-[state=active]:border-purple-300 dark:from-purple-950 dark:to-pink-950 dark:border-purple-800 dark:data-[state=active]:from-purple-900 dark:data-[state=active]:to-pink-900"
-              >
-                <span className="relative z-10">AI Recommendations</span>
-                <div className="absolute top-1 right-1 w-2 h-2 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full animate-pulse"></div>
-              </TabsTrigger>
+          <Tabs defaultValue="overview" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="skills">Skills Analysis</TabsTrigger>
+              <TabsTrigger value="opportunities">Company Opportunities</TabsTrigger>
+              <TabsTrigger value="recommendations">Growth Plan</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="skills" className="space-y-6">
+            <TabsContent value="overview" className="space-y-6">
+              {/* Profile Summary Card */}
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <BarChart3 className="h-5 w-5 text-primary" />
-                    Market-Based Skill Analysis
+                    <Users className="h-5 w-5" />
+                    Profile Summary
                   </CardTitle>
-                  <CardDescription>
-                    Real-time analysis of your skills against current market demands
-                  </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {analysisData?.skillAnalysis && analysisData.skillAnalysis.length > 0 ? (
-                    <div className="space-y-6">
-                      {analysisData.skillAnalysis.map((skill, index) => (
-                        <div key={index} className="border rounded-lg p-6 space-y-4">
-                          <div className="flex items-start justify-between">
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
-                                <h3 className="text-lg font-semibold">{skill.skillName}</h3>
-                                <Badge variant="outline">
-                                  Market Score: {skill.marketDemandScore}/100
-                                </Badge>
-                                {getTrendIcon(skill.growthTrend)}
-                              </div>
-                              <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                                <span className={`font-medium ${getSalaryImpactColor(skill.salaryImpact)}`}>
-                                  Salary Impact: {skill.salaryImpact}
-                                </span>
-                                <span>Growth: {skill.growthTrend}</span>
-                              </div>
-                            </div>
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <p className="text-sm font-medium">Market Demand vs Your Level</p>
-                            <Progress value={skill.marketDemandScore} className="h-3" />
-                          </div>
-                          
-                          {skill.recommendation && (
-                            <div className="bg-muted/50 p-3 rounded-lg">
-                              <p className="text-sm">{skill.recommendation}</p>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-2">
+                      <h3 className="font-semibold">Current Position</h3>
+                      <p className="text-muted-foreground">{profile.current_role}</p>
+                      <Badge variant="outline">{profile.experience_level}</Badge>
                     </div>
-                  ) : (
-                    <div className="text-center py-8">
-                      <Brain className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                      <p className="text-muted-foreground mb-4">
-                        No analysis data available. Click "Analyze Skills" to get real-time market insights.
-                      </p>
-                      <Button onClick={runSkillAnalysis} disabled={isAnalyzing}>
-                        {isAnalyzing ? 'Analyzing...' : 'Analyze My Skills'}
-                      </Button>
+                    <div className="space-y-2">
+                      <h3 className="font-semibold">Target Roles</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {profile.target_roles?.map((role, index) => (
+                          <Badge key={index} variant="secondary">{role}</Badge>
+                        )) || <p className="text-muted-foreground">No target roles set</p>}
+                      </div>
                     </div>
-                  )}
+                    <div className="space-y-2">
+                      <h3 className="font-semibold">Industry</h3>
+                      <p className="text-muted-foreground">{profile.industry}</p>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
-            </TabsContent>
 
-            <TabsContent value="strengths" className="space-y-6">
+              {/* Skills Overview */}
               <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Star className="h-5 w-5 text-primary" />
-                      Your Skills Portfolio
-                    </CardTitle>
-                    <CardDescription>
-                      {skills.length} skills tracked • Core skills highlighted
-                    </CardDescription>
-                  </div>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={() => setIsEditingProfile(true)}
-                    className="flex items-center gap-2"
-                  >
-                    <Settings className="h-4 w-4" />
-                    Edit Profile
-                  </Button>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Star className="h-5 w-5" />
+                    Your Skills ({skills.length})
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {skills.length > 0 ? (
+                  {skills.length === 0 ? (
+                    <div className="text-center py-8">
+                      <BookOpen className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                      <h3 className="text-lg font-medium mb-2">No Skills Added Yet</h3>
+                      <p className="text-muted-foreground">Add your skills to get personalized analysis and recommendations</p>
+                    </div>
+                  ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {skills.map((skill, index) => (
-                        <div key={index} className="border rounded-lg p-4 space-y-3 group">
+                      {skills.map((skill) => (
+                        <div key={skill.id} className="border rounded-lg p-4 space-y-2">
                           <div className="flex items-center justify-between">
-                            <h3 className="font-medium">{skill.skill_name}</h3>
-                            <div className="flex items-center gap-2">
-                              {skill.is_core_skill && (
-                                <Badge variant="default" className="text-xs">
-                                  Core
-                                </Badge>
-                              )}
-                              <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                                <Button 
-                                  variant="ghost" 
-                                  size="sm" 
-                                  onClick={() => editSkill(skill)}
-                                  className="h-6 w-6 p-0"
-                                >
-                                  <Edit3 className="h-3 w-3" />
-                                </Button>
-                                <Button 
-                                  variant="ghost" 
-                                  size="sm" 
-                                  onClick={() => deleteSkill(skill.id)}
-                                  className="h-6 w-6 p-0 text-destructive hover:text-destructive"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </div>
+                            <h4 className="font-medium">{skill.skill_name}</h4>
+                            <div className="flex gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => editSkill(skill)}
+                              >
+                                <Edit3 className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => deleteSkill(skill.id)}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
                             </div>
                           </div>
-                          
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between text-sm">
-                              <span className="text-muted-foreground">Your Level</span>
-                              <span className="font-medium">{skill.skill_level}/10</span>
+                          <div className="space-y-1">
+                            <div className="flex justify-between text-sm">
+                              <span>Level</span>
+                              <span>{skill.skill_level}/10</span>
                             </div>
                             <Progress value={skill.skill_level * 10} className="h-2" />
                           </div>
-                          
-                          {skill.market_demand_score && (
-                            <div className="space-y-2">
-                              <div className="flex items-center justify-between text-sm">
-                                <span className="text-muted-foreground">Market Demand</span>
-                                <span className="font-medium">{skill.market_demand_score}/100</span>
-                              </div>
-                              <Progress value={skill.market_demand_score} className="h-2" />
+                          {skill.market_demand_score > 0 && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <span>Market Demand:</span>
+                              <Badge variant={skill.market_demand_score >= 70 ? "default" : skill.market_demand_score >= 50 ? "secondary" : "outline"}>
+                                {skill.market_demand_score}%
+                              </Badge>
                             </div>
                           )}
-                          
-                          <div className="flex items-center justify-between text-xs">
-                            {skill.growth_trend && (
-                              <div className="flex items-center gap-1">
-                                {getTrendIcon(skill.growth_trend)}
-                                <span className="text-muted-foreground">{skill.growth_trend}</span>
-                              </div>
-                            )}
-                            {skill.salary_impact && (
-                              <span className={`font-medium ${getSalaryImpactColor(String(skill.salary_impact))}`}>
-                                {skill.salary_impact} Impact
-                              </span>
-                            )}
-                          </div>
+                          {skill.growth_trend && (
+                            <div className="flex items-center gap-2 text-sm">
+                              {getTrendIcon(skill.growth_trend)}
+                              <span className="capitalize">{skill.growth_trend}</span>
+                            </div>
+                          )}
                         </div>
                       ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-8">
-                      <BookOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                      <h3 className="text-lg font-medium mb-2">No Skills Added Yet</h3>
-                      <p className="text-muted-foreground mb-4">
-                        Add skills to see detailed analysis and recommendations
-                      </p>
-                      <Button onClick={onBack}>Add Skills</Button>
                     </div>
                   )}
                 </CardContent>
               </Card>
             </TabsContent>
 
-            <TabsContent value="growth" className="space-y-6">
-              <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950 dark:to-orange-950 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-gradient-to-r from-amber-400 to-orange-400 rounded-lg">
-                    <Target className="h-5 w-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-amber-900 dark:text-amber-100">Premium Feature</h3>
-                    <p className="text-sm text-amber-700 dark:text-amber-300">Advanced role-specific growth analysis powered by AI market intelligence</p>
-                  </div>
-                </div>
-              </div>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Target className="h-5 w-5 text-orange-600" />
-                    Role-Specific Growth Skills
-                  </CardTitle>
-                  <CardDescription>
-                    Skills you need to develop for your target roles based on market analysis
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {analysisData?.marketInsights?.growthSkills && analysisData.marketInsights.growthSkills.length > 0 ? (
-                    <div className="space-y-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {analysisData.marketInsights.growthSkills.map((growthSkill: any, index: number) => (
-                          <div key={index} className="border rounded-lg p-6 space-y-4">
-                            <div className="flex items-start justify-between">
-                              <div className="space-y-2">
-                                <h3 className="text-lg font-semibold text-primary">{growthSkill.skillName}</h3>
-                                <Badge variant={growthSkill.priority === 'Critical' ? 'destructive' : growthSkill.priority === 'High' ? 'default' : 'secondary'}>
-                                  {growthSkill.priority} Priority
-                                </Badge>
+            <TabsContent value="skills" className="space-y-6">
+              {analysisData?.skillAnalysis && analysisData.skillAnalysis.length > 0 ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <BarChart3 className="h-5 w-5" />
+                      Skills Market Analysis
+                    </CardTitle>
+                    <CardDescription>
+                      Detailed analysis of your skills based on current market data
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {analysisData.skillAnalysis.map((skill: any, index: number) => (
+                        <div key={index} className="border rounded-lg p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="font-semibold">{skill.skillName}</h4>
+                            <Badge variant={skill.isCore ? "default" : "secondary"}>
+                              {skill.isCore ? "Core" : "Support"}
+                            </Badge>
+                          </div>
+                          
+                          <div className="space-y-2">
+                            <div className="flex justify-between text-sm">
+                              <span>Market Demand</span>
+                              <span className="font-medium">{skill.marketDemandScore}%</span>
+                            </div>
+                            <Progress value={skill.marketDemandScore} className="h-2" />
+                            
+                            <div className="flex items-center justify-between text-sm">
+                              <span>Growth Trend</span>
+                              <div className="flex items-center gap-1">
+                                {getTrendIcon(skill.growthTrend)}
+                                <span className="capitalize">{skill.growthTrend}</span>
                               </div>
-                              <TrendingUp className="h-6 w-6 text-orange-600" />
                             </div>
                             
-                            <div className="space-y-3">
-                              <div>
-                                <h4 className="font-medium text-sm mb-1">Why You Need This</h4>
-                                <p className="text-sm text-muted-foreground">{growthSkill.rationale}</p>
-                              </div>
-                              
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                                <div>
-                                  <span className="font-medium">Time to Acquire:</span>
-                                  <p className="text-muted-foreground">{growthSkill.timeToAcquire}</p>
-                                </div>
-                                <div>
-                                  <span className="font-medium">Learning Path:</span>
-                                  <p className="text-muted-foreground">{growthSkill.learningPath}</p>
-                                </div>
-                              </div>
+                            <div className="flex items-center justify-between text-sm">
+                              <span>Salary Impact</span>
+                              <span className={`font-medium ${getSalaryImpactColor(skill.salaryImpact)}`}>
+                                {skill.salaryImpact}
+                              </span>
                             </div>
                           </div>
-                        ))}
-                      </div>
-                      
-                      <div className="bg-gradient-to-r from-orange-50 to-yellow-50 dark:from-orange-950 dark:to-yellow-950 border border-orange-200 dark:border-orange-800 rounded-lg p-6">
-                        <div className="flex items-start gap-4">
-                          <div className="p-2 bg-orange-100 dark:bg-orange-900 rounded-lg">
-                            <Target className="h-5 w-5 text-orange-600" />
-                          </div>
-                          <div className="space-y-2">
-                            <h3 className="font-semibold text-orange-900 dark:text-orange-100">
-                              Focus on Critical Skills First
-                            </h3>
-                            <p className="text-sm text-orange-700 dark:text-orange-300">
-                              Prioritize skills marked as "Critical" - these are essential for successful role transitions. 
-                              Start with one skill at a time and build concrete evidence through projects or certifications.
-                            </p>
-                          </div>
+                          
+                          {skill.recommendations && skill.recommendations.length > 0 && (
+                            <div className="pt-2 border-t">
+                              <h5 className="text-xs font-medium text-muted-foreground mb-2">RECOMMENDATIONS</h5>
+                              <ul className="text-xs space-y-1">
+                                {skill.recommendations.slice(0, 2).map((rec: string, idx: number) => (
+                                  <li key={idx} className="flex items-start gap-1">
+                                    <span className="w-1 h-1 bg-primary rounded-full mt-1.5 flex-shrink-0" />
+                                    <span>{rec}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                         </div>
-                      </div>
+                      ))}
                     </div>
-                  ) : (
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardContent className="p-6">
                     <div className="text-center py-8">
-                      <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                      <h3 className="text-lg font-medium mb-2">No Growth Skills Analysis Yet</h3>
+                      <Brain className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                      <h3 className="text-lg font-medium mb-2">No Analysis Data Yet</h3>
                       <p className="text-muted-foreground mb-4">
-                        {profile.target_roles?.length 
-                          ? `Get targeted skill recommendations for transitioning to ${profile.target_roles.join(', ')}`
-                          : "Set your target roles in your profile to get personalized growth recommendations"
-                        }
+                        Run an analysis to get detailed insights about your skills and market trends
                       </p>
-                      <Button onClick={runSkillAnalysis} disabled={isAnalyzing}>
+                      <Button onClick={runSkillAnalysis} disabled={isAnalyzing || skills.length === 0}>
                         {isAnalyzing ? (
                           <><RefreshCw className="h-4 w-4 mr-2 animate-spin" /> Analyzing...</>
                         ) : (
-                          <><Target className="h-4 w-4 mr-2" /> Analyze Growth Skills</>
+                          <><Brain className="h-4 w-4 mr-2" /> Run Skills Analysis</>
                         )}
                       </Button>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
             </TabsContent>
 
             <TabsContent value="opportunities" className="space-y-6">
@@ -998,7 +812,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                   </div>
                   <div>
                     <h3 className="font-semibold text-emerald-900 dark:text-emerald-100">Premium Job Matching</h3>
-                    <p className="text-sm text-emerald-700 dark:text-emerald-300">Real-time opportunities at your target companies with skills analysis</p>
+                    <p className="text-sm text-emerald-700 dark:text-emerald-300">Real-time opportunities at your target companies with ATS analysis</p>
                   </div>
                   <Button
                     onClick={loadJobMatches}
@@ -1162,24 +976,43 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                     <Badge variant={job.match_score >= 80 ? "default" : job.match_score >= 60 ? "secondary" : "outline"}>
                                       {job.match_score}% match
                                     </Badge>
-                                    {/* Apply button moved here */}
-                                    {job.apply_url && (
+                                    <div className="flex gap-2">
+                                      {/* ATS Analyzer Button */}
                                       <Button
-                                        asChild
+                                        onClick={() => runATSAnalysis(job)}
+                                        disabled={isATSAnalyzing}
                                         size="sm"
-                                        className="h-8 px-3 text-xs"
+                                        variant="outline"
+                                        className="h-8 px-3 text-xs bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200 hover:from-purple-100 hover:to-blue-100"
                                       >
-                                        <a 
-                                          href={job.apply_url} 
-                                          target="_blank" 
-                                          rel="noopener noreferrer"
-                                          className="flex items-center gap-1"
-                                        >
-                                          <ExternalLink className="h-3 w-3" />
-                                          Apply
-                                        </a>
+                                        {isATSAnalyzing && selectedJob?.id === job.id ? (
+                                          <RefreshCw className="h-3 w-3 animate-spin" />
+                                        ) : (
+                                          <>
+                                            <Zap className="h-3 w-3 mr-1" />
+                                            ATS Check
+                                          </>
+                                        )}
                                       </Button>
-                                    )}
+                                      {/* Apply button */}
+                                      {job.apply_url && (
+                                        <Button
+                                          asChild
+                                          size="sm"
+                                          className="h-8 px-3 text-xs"
+                                        >
+                                          <a 
+                                            href={job.apply_url} 
+                                            target="_blank" 
+                                            rel="noopener noreferrer"
+                                            className="flex items-center gap-1"
+                                          >
+                                            <ExternalLink className="h-3 w-3" />
+                                            Apply
+                                          </a>
+                                        </Button>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
                                 
@@ -1188,28 +1021,13 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                 </p>
                                 
                                 <div className="space-y-2">
-                                <div>
-                                  <span className="text-sm font-medium">Required Skills: </span>
-                                  <div className="flex flex-wrap gap-1 mt-1">
-                                    {job.required_skills.map((skill, skillIndex) => (
-                                      <Badge 
-                                        key={skillIndex} 
-                                        variant={getSkillBadgeVariant(skill, true)} 
-                                        className="text-xs"
-                                      >
-                                        {skill}
-                                      </Badge>
-                                    ))}
-                                  </div>
-                                </div>
-                                {job.preferred_skills.length > 0 && (
                                   <div>
-                                    <span className="text-sm font-medium">Preferred Skills: </span>
+                                    <span className="text-sm font-medium">Required Skills: </span>
                                     <div className="flex flex-wrap gap-1 mt-1">
-                                      {job.preferred_skills.map((skill, skillIndex) => (
+                                      {job.required_skills.map((skill, skillIndex) => (
                                         <Badge 
                                           key={skillIndex} 
-                                          variant={getSkillBadgeVariant(skill, false)} 
+                                          variant={getSkillBadgeVariant(skill, true)} 
                                           className="text-xs"
                                         >
                                           {skill}
@@ -1217,7 +1035,22 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                       ))}
                                     </div>
                                   </div>
-                                )}
+                                  {job.preferred_skills.length > 0 && (
+                                    <div>
+                                      <span className="text-sm font-medium">Preferred Skills: </span>
+                                      <div className="flex flex-wrap gap-1 mt-1">
+                                        {job.preferred_skills.map((skill, skillIndex) => (
+                                          <Badge 
+                                            key={skillIndex} 
+                                            variant={getSkillBadgeVariant(skill, false)} 
+                                            className="text-xs"
+                                          >
+                                            {skill}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             ))}
@@ -1267,23 +1100,43 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                         <Badge variant={job.match_score >= 80 ? "default" : job.match_score >= 60 ? "secondary" : "outline"}>
                                           {job.match_score}% match
                                         </Badge>
-                                        {job.apply_url && (
+                                        <div className="flex gap-2">
+                                          {/* ATS Analyzer Button */}
                                           <Button
-                                            asChild
+                                            onClick={() => runATSAnalysis(job)}
+                                            disabled={isATSAnalyzing}
                                             size="sm"
-                                            className="h-8 px-3 text-xs"
+                                            variant="outline"
+                                            className="h-8 px-3 text-xs bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200 hover:from-purple-100 hover:to-blue-100"
                                           >
-                                            <a 
-                                              href={job.apply_url} 
-                                              target="_blank" 
-                                              rel="noopener noreferrer"
-                                              className="flex items-center gap-1"
-                                            >
-                                              <ExternalLink className="h-3 w-3" />
-                                              Apply
-                                            </a>
+                                            {isATSAnalyzing && selectedJob?.id === job.id ? (
+                                              <RefreshCw className="h-3 w-3 animate-spin" />
+                                            ) : (
+                                              <>
+                                                <Zap className="h-3 w-3 mr-1" />
+                                                ATS Check
+                                              </>
+                                            )}
                                           </Button>
-                                        )}
+                                          {/* Apply button */}
+                                          {job.apply_url && (
+                                            <Button
+                                              asChild
+                                              size="sm"
+                                              className="h-8 px-3 text-xs"
+                                            >
+                                              <a 
+                                                href={job.apply_url} 
+                                                target="_blank" 
+                                                rel="noopener noreferrer"
+                                                className="flex items-center gap-1"
+                                              >
+                                                <ExternalLink className="h-3 w-3" />
+                                                Apply
+                                              </a>
+                                            </Button>
+                                          )}
+                                        </div>
                                       </div>
                                     </div>
                                     
@@ -1327,39 +1180,25 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                 ))}
                               </div>
                             )}
-                          </div>
-                        )}
 
-                        {/* Skills Gap Analysis */}
-                        {(companyResult.skills_gap.missing_skills.length > 0 || companyResult.skills_gap.skills_to_improve.length > 0) && (
-                          <div className="mt-6 pt-4 border-t">
-                            <h4 className="font-semibold mb-3">Skills Development for {companyResult.company}</h4>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              {companyResult.skills_gap.missing_skills.length > 0 && (
-                                <div>
-                                  <h5 className="text-sm font-medium text-red-600 mb-2">Critical Skills to Learn:</h5>
-                                  <div className="flex flex-wrap gap-1">
-                                    {companyResult.skills_gap.missing_skills.map((skill, skillIndex) => (
-                                      <Badge key={skillIndex} variant="destructive" className="text-xs">
-                                        {skill}
-                                      </Badge>
-                                    ))}
-                                  </div>
+                            {/* Skills Gap Analysis */}
+                            {companyResult.skills_gap && companyResult.skills_gap.length > 0 && (
+                              <div className="mt-4 p-4 bg-yellow-50 dark:bg-yellow-950 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                                <h4 className="font-medium text-yellow-800 dark:text-yellow-200 mb-2">
+                                  Skills Gap Analysis for {companyResult.company}
+                                </h4>
+                                <p className="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
+                                  Consider developing these skills to improve your match rate:
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                  {companyResult.skills_gap.map((skill, index) => (
+                                    <Badge key={index} variant="outline" className="border-yellow-400 text-yellow-700">
+                                      {skill}
+                                    </Badge>
+                                  ))}
                                 </div>
-                              )}
-                              {companyResult.skills_gap.skills_to_improve.length > 0 && (
-                                <div>
-                                  <h5 className="text-sm font-medium text-yellow-600 mb-2">Nice to Have Skills:</h5>
-                                  <div className="flex flex-wrap gap-1">
-                                    {companyResult.skills_gap.skills_to_improve.map((skill, skillIndex) => (
-                                      <Badge key={skillIndex} variant="outline" className="text-xs">
-                                        {skill}
-                                      </Badge>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </CardContent>
@@ -1370,28 +1209,112 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
             </TabsContent>
 
             <TabsContent value="recommendations" className="space-y-6">
-              <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950 dark:to-pink-950 border border-purple-200 dark:border-purple-800 rounded-lg p-4 mb-6">
+              <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950 dark:to-orange-950 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-6">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-gradient-to-r from-purple-400 to-pink-400 rounded-lg">
+                  <div className="p-2 bg-gradient-to-r from-amber-400 to-orange-400 rounded-lg">
                     <Sparkles className="h-5 w-5 text-white" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-purple-900 dark:text-purple-100">Premium AI Feature</h3>
-                    <p className="text-sm text-purple-700 dark:text-purple-300">Personalized career recommendations with actionable insights</p>
+                    <h3 className="font-semibold text-amber-900 dark:text-amber-100">Premium Feature</h3>
+                    <p className="text-sm text-amber-700 dark:text-amber-300">Advanced role-specific growth analysis powered by AI market intelligence</p>
                   </div>
                 </div>
               </div>
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <Brain className="h-5 w-5 text-primary" />
-                    AI-Powered Recommendations
+                    <Target className="h-5 w-5 text-orange-600" />
+                    Role-Specific Growth Skills
                   </CardTitle>
                   <CardDescription>
-                    {profile.target_roles?.length 
-                      ? `Role transition recommendations: ${profile.current_role} → ${profile.target_roles.join(', ')}`
-                      : `Skill development recommendations for your current role: ${profile.current_role}`
-                    }
+                    Skills you need to develop for your target roles based on market analysis
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {analysisData?.marketInsights?.growthSkills && analysisData.marketInsights.growthSkills.length > 0 ? (
+                    <div className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {analysisData.marketInsights.growthSkills.map((growthSkill: any, index: number) => (
+                          <div key={index} className="border rounded-lg p-6 space-y-4">
+                            <div className="flex items-start justify-between">
+                              <div className="space-y-2">
+                                <h3 className="text-lg font-semibold text-primary">{growthSkill.skillName}</h3>
+                                <Badge variant={growthSkill.priority === 'Critical' ? 'destructive' : growthSkill.priority === 'High' ? 'default' : 'secondary'}>
+                                  {growthSkill.priority} Priority
+                                </Badge>
+                              </div>
+                              <TrendingUp className="h-6 w-6 text-orange-600" />
+                            </div>
+                            
+                            <div className="space-y-3">
+                              <div>
+                                <h4 className="font-medium text-sm mb-1">Why You Need This</h4>
+                                <p className="text-sm text-muted-foreground">{growthSkill.rationale}</p>
+                              </div>
+                              
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                                <div>
+                                  <span className="font-medium">Time to Acquire:</span>
+                                  <p className="text-muted-foreground">{growthSkill.timeToAcquire}</p>
+                                </div>
+                                <div>
+                                  <span className="font-medium">Learning Path:</span>
+                                  <p className="text-muted-foreground">{growthSkill.learningPath}</p>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      
+                      <div className="bg-gradient-to-r from-orange-50 to-yellow-50 dark:from-orange-950 dark:to-yellow-950 border border-orange-200 dark:border-orange-800 rounded-lg p-6">
+                        <div className="flex items-start gap-4">
+                          <div className="p-2 bg-orange-100 dark:bg-orange-900 rounded-lg">
+                            <Target className="h-5 w-5 text-orange-600" />
+                          </div>
+                          <div className="space-y-2">
+                            <h3 className="font-semibold text-orange-900 dark:text-orange-100">
+                              Focus on Critical Skills First
+                            </h3>
+                            <p className="text-sm text-orange-700 dark:text-orange-300">
+                              Prioritize skills marked as "Critical" - these are essential for successful role transitions. 
+                              Start with one skill at a time and build concrete evidence through projects or certifications.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                      <h3 className="text-lg font-medium mb-2">No Growth Skills Analysis Yet</h3>
+                      <p className="text-muted-foreground mb-4">
+                        {profile.target_roles?.length 
+                          ? `Get targeted skill recommendations for transitioning to ${profile.target_roles.join(', ')}`
+                          : "Set your target roles in your profile to get personalized growth recommendations"
+                        }
+                      </p>
+                      <Button onClick={runSkillAnalysis} disabled={isAnalyzing}>
+                        {isAnalyzing ? (
+                          <><RefreshCw className="h-4 w-4 mr-2 animate-spin" /> Analyzing...</>
+                        ) : (
+                          <><Target className="h-4 w-4 mr-2" /> Analyze Growth Skills</>
+                        )}
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Action Plan */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Briefcase className="h-5 w-5" />
+                    Action Plan
+                  </CardTitle>
+                  <CardDescription>
+                    Prioritized recommendations based on your career goals
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -1430,32 +1353,31 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                         </div>
                       )}
 
-                      {/* Recommendations */}
-                      <div className="space-y-6">
-                        {analysisData.recommendations.map((rec, index) => (
-                          <div key={index} className="border rounded-lg p-6">
-                            <div className="flex items-start justify-between mb-4">
-                              <div className="space-y-2">
-                                <h3 className="text-lg font-semibold">{rec.title}</h3>
-                                <p className="text-muted-foreground">{rec.description}</p>
-                              </div>
-                              <Badge variant="outline">
-                                Priority {rec.priority || "Medium"}
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {analysisData.recommendations.map((rec: any, index: number) => (
+                          <div key={index} className="border rounded-lg p-6 space-y-4">
+                            <div className="flex items-start justify-between">
+                              <h3 className="font-semibold text-lg">{rec.title}</h3>
+                              <Badge variant={getPriorityColor(rec.priority)}>
+                                {rec.priority}
                               </Badge>
                             </div>
                             
-                            {rec.actionSteps && rec.actionSteps.length > 0 && (
-                              <div className="space-y-2">
-                                <h4 className="font-medium">Action Steps:</h4>
-                                <ul className="list-disc list-inside space-y-1">
-                                  {rec.actionSteps.map((step, stepIndex) => (
-                                    <li key={stepIndex} className="text-sm text-muted-foreground">
-                                      {step}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
+                            <p className="text-muted-foreground text-sm">
+                              {rec.description}
+                            </p>
+                            
+                            <div className="space-y-2">
+                              <h4 className="font-medium text-sm">Action Steps:</h4>
+                              <ul className="space-y-1">
+                                {rec.actionSteps?.map((step: string, stepIndex: number) => (
+                                  <li key={stepIndex} className="flex items-start gap-2 text-sm">
+                                    <div className="w-1 h-1 bg-primary rounded-full mt-2 flex-shrink-0" />
+                                    <span>{step}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1465,10 +1387,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                       <Sparkles className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                       <h3 className="text-lg font-medium mb-2">No Recommendations Yet</h3>
                       <p className="text-muted-foreground mb-4">
-                        {profile.target_roles?.length 
-                          ? `Get personalized recommendations for transitioning from ${profile.current_role} to ${profile.target_roles.join(', ')}`
-                          : `Get recommendations to advance in your current role: ${profile.current_role}`
-                        }
+                        Run an analysis to get personalized recommendations for your career growth
                       </p>
                       <Button onClick={runSkillAnalysis} disabled={isAnalyzing}>
                         {isAnalyzing ? (
@@ -1485,6 +1404,162 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
           </Tabs>
         </div>
       </div>
+
+      {/* ATS Analysis Dialog */}
+      {showATSDialog && selectedJob && atsAnalysisResult && (
+        <Dialog open={showATSDialog} onOpenChange={closeATSDialog}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Zap className="h-5 w-5 text-purple-600" />
+                ATS Analysis: {selectedJob.title} at {selectedJob.company}
+              </DialogTitle>
+              <DialogDescription>
+                Detailed analysis of how your profile matches this job opportunity
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-6 mt-4">
+              {/* Overall Score */}
+              <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-medium">Overall ATS Match Score</span>
+                  <Badge variant={atsAnalysisResult.overallScore >= 80 ? "default" : atsAnalysisResult.overallScore >= 60 ? "secondary" : "destructive"}>
+                    {atsAnalysisResult.overallScore}%
+                  </Badge>
+                </div>
+                <Progress value={atsAnalysisResult.overallScore} className="h-3" />
+                <p className="text-sm text-muted-foreground mt-2">{atsAnalysisResult.summary}</p>
+              </div>
+
+              {/* Skills Analysis */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-green-50 rounded-lg p-4">
+                  <h4 className="font-medium text-green-800 mb-3 flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4" />
+                    Matching Skills ({atsAnalysisResult.matchingSkills?.length || 0})
+                  </h4>
+                  <div className="space-y-1">
+                    {atsAnalysisResult.matchingSkills?.slice(0, 6).map((skill: string, index: number) => (
+                      <Badge key={index} variant="outline" className="text-xs bg-green-100 border-green-300">
+                        {skill}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-yellow-50 rounded-lg p-4">
+                  <h4 className="font-medium text-yellow-800 mb-3 flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4" />
+                    Partial Matches ({atsAnalysisResult.partiallyMatchingSkills?.length || 0})
+                  </h4>
+                  <div className="space-y-1">
+                    {atsAnalysisResult.partiallyMatchingSkills?.slice(0, 6).map((skill: string, index: number) => (
+                      <Badge key={index} variant="outline" className="text-xs bg-yellow-100 border-yellow-300">
+                        {skill}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-red-50 rounded-lg p-4">
+                  <h4 className="font-medium text-red-800 mb-3 flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4" />
+                    Missing Skills ({atsAnalysisResult.missingSkills?.length || 0})
+                  </h4>
+                  <div className="space-y-1">
+                    {atsAnalysisResult.missingSkills?.slice(0, 6).map((skill: string, index: number) => (
+                      <Badge key={index} variant="outline" className="text-xs bg-red-100 border-red-300">
+                        {skill}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Experience & Education */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="border rounded-lg p-4">
+                  <h4 className="font-medium mb-2">Experience Match</h4>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm">Score</span>
+                    <span className="font-medium">{atsAnalysisResult.experienceMatch?.score || 0}%</span>
+                  </div>
+                  <Progress value={atsAnalysisResult.experienceMatch?.score || 0} className="h-2 mb-2" />
+                  <p className="text-xs text-muted-foreground">{atsAnalysisResult.experienceMatch?.feedback}</p>
+                </div>
+
+                <div className="border rounded-lg p-4">
+                  <h4 className="font-medium mb-2">Education Match</h4>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm">Score</span>
+                    <span className="font-medium">{atsAnalysisResult.educationMatch?.score || 0}%</span>
+                  </div>
+                  <Progress value={atsAnalysisResult.educationMatch?.score || 0} className="h-2 mb-2" />
+                  <p className="text-xs text-muted-foreground">{atsAnalysisResult.educationMatch?.feedback}</p>
+                </div>
+              </div>
+
+              {/* Recommendations */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="border rounded-lg p-4">
+                  <h4 className="font-medium text-orange-600 mb-3">Immediate Actions</h4>
+                  <ul className="space-y-2">
+                    {atsAnalysisResult.recommendations?.immediate?.map((action: string, index: number) => (
+                      <li key={index} className="flex items-start gap-2 text-sm">
+                        <div className="w-1.5 h-1.5 rounded-full bg-orange-500 mt-1.5 flex-shrink-0" />
+                        {action}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="border rounded-lg p-4">
+                  <h4 className="font-medium text-blue-600 mb-3">Long-term Strategy</h4>
+                  <ul className="space-y-2">
+                    {atsAnalysisResult.recommendations?.longTerm?.map((action: string, index: number) => (
+                      <li key={index} className="flex items-start gap-2 text-sm">
+                        <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
+                        {action}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              {/* ATS Optimization Tips */}
+              <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-4">
+                <h4 className="font-medium mb-3 flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  ATS Optimization Score: {atsAnalysisResult.atsOptimization?.score || 0}%
+                </h4>
+                <ul className="space-y-2">
+                  {atsAnalysisResult.atsOptimization?.suggestions?.map((suggestion: string, index: number) => (
+                    <li key={index} className="flex items-start gap-2 text-sm">
+                      <div className="w-1.5 h-1.5 rounded-full bg-purple-500 mt-1.5 flex-shrink-0" />
+                      {suggestion}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={closeATSDialog}>
+                Close Analysis
+              </Button>
+              {selectedJob.apply_url && (
+                <Button asChild>
+                  <a href={selectedJob.apply_url} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    Apply Now
+                  </a>
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Edit Skill Dialog */}
       <Dialog open={!!editingSkill} onOpenChange={() => setEditingSkill(null)}>
@@ -1528,6 +1603,6 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </TooltipProvider>
   );
 };
