@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/use-toast";
+import { DemoLoginButton } from "@/components/DemoLoginButton";
 import { Loader2, Mail, Lock } from "lucide-react";
 
 interface AuthWrapperProps {
@@ -48,13 +49,16 @@ export const AuthWrapper = ({ children }: AuthWrapperProps) => {
       const { error } = await supabase.auth.signUp({
         email,
         password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+        }
       });
 
       if (error) throw error;
 
       toast({
         title: "Account created!",
-        description: "Please check your email to verify your account.",
+        description: "Please check your email (including spam folder) to verify your account.",
       });
     } catch (error: any) {
       toast({
@@ -85,47 +89,16 @@ export const AuthWrapper = ({ children }: AuthWrapperProps) => {
         description: "Successfully signed in.",
       });
     } catch (error: any) {
+      let description = error.message;
+      if (error.message.includes("email_not_confirmed")) {
+        description = "Please check your email and click the verification link first.";
+      } else if (error.message.includes("invalid_credentials")) {
+        description = "Invalid email or password. Please try again.";
+      }
+      
       toast({
         title: "Sign in failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const handleDemoLogin = async () => {
-    setAuthLoading(true);
-    try {
-      // Create a demo account or sign in with demo credentials
-      const demoEmail = "demo@skillforge.com";
-      const demoPassword = "demo123456";
-
-      // Try to sign in first
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: demoEmail,
-        password: demoPassword,
-      });
-
-      if (signInError) {
-        // If sign in fails, create the demo account
-        const { error: signUpError } = await supabase.auth.signUp({
-          email: demoEmail,
-          password: demoPassword,
-        });
-
-        if (signUpError) throw signUpError;
-      }
-
-      toast({
-        title: "Demo mode activated!",
-        description: "You can now test all features.",
-      });
-    } catch (error: any) {
-      toast({
-        title: "Demo login failed",
-        description: error.message,
+        description,
         variant: "destructive",
       });
     } finally {
@@ -158,18 +131,12 @@ export const AuthWrapper = ({ children }: AuthWrapperProps) => {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              <Button 
-                onClick={handleDemoLogin} 
-                disabled={authLoading}
-                className="w-full btn-gradient"
-                size="lg"
-              >
-                {authLoading ? (
-                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading...</>
-                ) : (
-                  "🚀 Try Demo (No Email Required)"
-                )}
-              </Button>
+              <DemoLoginButton onSuccess={() => {
+                toast({
+                  title: "Demo activated!",
+                  description: "Explore all SkillForge features",
+                });
+              }} />
               
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
@@ -180,6 +147,20 @@ export const AuthWrapper = ({ children }: AuthWrapperProps) => {
                     Or continue with email
                   </span>
                 </div>
+              </div>
+
+              <div className="text-center">
+                <p className="text-xs text-muted-foreground mb-2">
+                  ⚠️ <strong>Email Issues?</strong> Check spam folder or{" "}
+                  <a 
+                    href="https://supabase.com/dashboard/project/jecfcgjfsvtenfwhncmw/auth/settings" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    disable email confirmation
+                  </a>
+                </p>
               </div>
 
               <Tabs defaultValue="signin" className="w-full">
