@@ -26,7 +26,9 @@ export type Database = {
           industry: string | null
           name: string
           profile_document_url: string | null
+          target_companies: string[] | null
           target_role: string | null
+          target_roles: string[] | null
           updated_at: string | null
           user_id: string | null
         }
@@ -41,7 +43,9 @@ export type Database = {
           industry?: string | null
           name: string
           profile_document_url?: string | null
+          target_companies?: string[] | null
           target_role?: string | null
+          target_roles?: string[] | null
           updated_at?: string | null
           user_id?: string | null
         }
@@ -56,7 +60,9 @@ export type Database = {
           industry?: string | null
           name?: string
           profile_document_url?: string | null
+          target_companies?: string[] | null
           target_role?: string | null
+          target_roles?: string[] | null
           updated_at?: string | null
           user_id?: string | null
         }

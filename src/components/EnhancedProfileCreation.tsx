@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Plus, X, Upload, Sparkles, FileText, ArrowLeft, User, Briefcase, Target } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,7 +34,8 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [currentRole, setCurrentRole] = useState("");
-  const [targetRole, setTargetRole] = useState("");
+  const [targetRoles, setTargetRoles] = useState<string[]>([]);
+  const [targetCompanies, setTargetCompanies] = useState<string[]>([]);
   const [industry, setIndustry] = useState("");
   const [experienceLevel, setExperienceLevel] = useState("");
   const [bio, setBio] = useState("");
@@ -41,6 +43,8 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   const [skills, setSkills] = useState<Skill[]>([]);
   const [newSkill, setNewSkill] = useState("");
   const [skillLevel, setSkillLevel] = useState(5);
+  const [bulkSkillsInput, setBulkSkillsInput] = useState("");
+  const [bulkLevel, setBulkLevel] = useState(5);
 
   const handleSkillAdd = () => {
     if (newSkill.trim()) {
@@ -48,6 +52,24 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
       setNewSkill("");
       setSkillLevel(5);
     }
+  };
+
+  const handleBulkSkillsAdd = () => {
+    if (bulkSkillsInput.trim()) {
+      const newSkills = bulkSkillsInput
+        .split(/[,|]/)
+        .map(skill => skill.trim())
+        .filter(skill => skill && !skills.some(existingSkill => existingSkill.name.toLowerCase() === skill.toLowerCase()))
+        .map(skill => ({ name: skill, level: bulkLevel }));
+      
+      setSkills([...skills, ...newSkills]);
+      setBulkSkillsInput("");
+      setBulkLevel(5);
+    }
+  };
+
+  const applyLevelToAll = () => {
+    setSkills(skills.map(skill => ({ ...skill, level: bulkLevel })));
   };
 
   const handleSkillRemove = (index: number) => {
@@ -112,7 +134,8 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
       const profileData = {
         name,
         currentRole,
-        targetRole,
+        targetRoles,
+        targetCompanies,
         industry,
         experienceLevel,
         skills: skills.map(s => s.name)
@@ -182,7 +205,8 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
             career_goals: careerGoals,
             experience_level: experienceLevel,
             current_role: currentRole,
-            target_role: targetRole,
+            target_roles: targetRoles,
+            target_companies: targetCompanies,
             industry,
             profile_document_url: uploadedFile ? `${user.id}/profile-${Date.now()}.${uploadedFile.name.split('.').pop()}` : null
           },
@@ -323,12 +347,70 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="targetRole">Target Role</Label>
-                    <Input
-                      id="targetRole"
-                      value={targetRole}
-                      onChange={(e) => setTargetRole(e.target.value)}
-                      placeholder="Senior Software Engineer"
+                    <Label>Target Roles</Label>
+                    <MultiSelect
+                      options={[
+                        { value: "software-engineer", label: "Software Engineer" },
+                        { value: "senior-software-engineer", label: "Senior Software Engineer" },
+                        { value: "tech-lead", label: "Tech Lead" },
+                        { value: "engineering-manager", label: "Engineering Manager" },
+                        { value: "product-manager", label: "Product Manager" },
+                        { value: "senior-product-manager", label: "Senior Product Manager" },
+                        { value: "data-scientist", label: "Data Scientist" },
+                        { value: "data-engineer", label: "Data Engineer" },
+                        { value: "devops-engineer", label: "DevOps Engineer" },
+                        { value: "frontend-developer", label: "Frontend Developer" },
+                        { value: "backend-developer", label: "Backend Developer" },
+                        { value: "fullstack-developer", label: "Full Stack Developer" },
+                        { value: "mobile-developer", label: "Mobile Developer" },
+                        { value: "ui-ux-designer", label: "UI/UX Designer" },
+                        { value: "architect", label: "Software Architect" },
+                        { value: "cto", label: "Chief Technology Officer" },
+                        { value: "consultant", label: "Technology Consultant" },
+                        { value: "qa-engineer", label: "QA Engineer" },
+                        { value: "security-engineer", label: "Security Engineer" },
+                        { value: "machine-learning-engineer", label: "ML Engineer" }
+                      ]}
+                      selected={targetRoles}
+                      onChange={setTargetRoles}
+                      placeholder="Select target roles..."
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Target Companies (Optional)</Label>
+                    <MultiSelect
+                      options={[
+                        { value: "google", label: "Google" },
+                        { value: "microsoft", label: "Microsoft" },
+                        { value: "amazon", label: "Amazon" },
+                        { value: "apple", label: "Apple" },
+                        { value: "meta", label: "Meta" },
+                        { value: "netflix", label: "Netflix" },
+                        { value: "tesla", label: "Tesla" },
+                        { value: "salesforce", label: "Salesforce" },
+                        { value: "uber", label: "Uber" },
+                        { value: "airbnb", label: "Airbnb" },
+                        { value: "stripe", label: "Stripe" },
+                        { value: "spotify", label: "Spotify" },
+                        { value: "linkedin", label: "LinkedIn" },
+                        { value: "twitter", label: "Twitter/X" },
+                        { value: "adobe", label: "Adobe" },
+                        { value: "nvidia", label: "NVIDIA" },
+                        { value: "intel", label: "Intel" },
+                        { value: "oracle", label: "Oracle" },
+                        { value: "ibm", label: "IBM" },
+                        { value: "cisco", label: "Cisco" },
+                        { value: "vmware", label: "VMware" },
+                        { value: "snowflake", label: "Snowflake" },
+                        { value: "databricks", label: "Databricks" },
+                        { value: "palantir", label: "Palantir" },
+                        { value: "startups", label: "Early Stage Startups" },
+                        { value: "scale-ups", label: "Scale-ups" },
+                        { value: "consulting", label: "Consulting Firms" }
+                      ]}
+                      selected={targetCompanies}
+                      onChange={setTargetCompanies}
+                      placeholder="Select target companies..."
                     />
                   </div>
                 </>
@@ -443,31 +525,76 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
               {currentStep === 3 && (
                 <>
                   <div className="space-y-4">
-                    <Label>Your Skills</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        value={newSkill}
-                        onChange={(e) => setNewSkill(e.target.value)}
-                        placeholder="Add a skill..."
-                        onKeyPress={(e) => e.key === 'Enter' && handleSkillAdd()}
-                      />
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">Level:</span>
-                        <div className="w-20">
-                          <Slider
-                            value={[skillLevel]}
-                            onValueChange={(value) => setSkillLevel(value[0])}
-                            max={10}
-                            min={1}
-                            step={1}
-                          />
+                    <Label>Add Skills</Label>
+                    
+                    {/* Single Skill Add */}
+                    <div className="space-y-2">
+                      <Label className="text-sm">Add One Skill</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          value={newSkill}
+                          onChange={(e) => setNewSkill(e.target.value)}
+                          placeholder="Add a skill..."
+                          onKeyPress={(e) => e.key === 'Enter' && handleSkillAdd()}
+                        />
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">Level:</span>
+                          <div className="w-20">
+                            <Slider
+                              value={[skillLevel]}
+                              onValueChange={(value) => setSkillLevel(value[0])}
+                              max={10}
+                              min={1}
+                              step={1}
+                              className="w-full"
+                            />
+                          </div>
+                          <span className="text-sm font-medium w-6">{skillLevel}</span>
                         </div>
-                        <span className="text-sm font-medium w-8">{skillLevel}/10</span>
+                        <Button type="button" size="sm" onClick={handleSkillAdd}>
+                          <Plus className="h-4 w-4" />
+                        </Button>
                       </div>
-                      <Button type="button" onClick={handleSkillAdd} size="sm">
-                        <Plus className="h-4 w-4" />
-                      </Button>
                     </div>
+
+                    {/* Bulk Skills Add */}
+                    <div className="space-y-2">
+                      <Label className="text-sm">Bulk Add Skills (comma or pipe separated)</Label>
+                      <div className="space-y-2">
+                        <Textarea
+                          value={bulkSkillsInput}
+                          onChange={(e) => setBulkSkillsInput(e.target.value)}
+                          placeholder="React, Node.js, Python | TypeScript, AWS, Docker"
+                          className="min-h-[80px]"
+                        />
+                        <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm text-muted-foreground">Default Level:</span>
+                            <div className="w-20">
+                              <Slider
+                                value={[bulkLevel]}
+                                onValueChange={(value) => setBulkLevel(value[0])}
+                                max={10}
+                                min={1}
+                                step={1}
+                                className="w-full"
+                              />
+                            </div>
+                            <span className="text-sm font-medium w-6">{bulkLevel}</span>
+                          </div>
+                          <Button type="button" size="sm" onClick={handleBulkSkillsAdd}>
+                            Add All Skills
+                          </Button>
+                          {skills.length > 0 && (
+                            <Button type="button" variant="outline" size="sm" onClick={applyLevelToAll}>
+                              Apply Level to All
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Skills Display */}
                     <div className="flex flex-wrap gap-2">
                       {skills.map((skill, index) => (
                         <Badge key={index} variant="secondary" className="flex items-center gap-2">

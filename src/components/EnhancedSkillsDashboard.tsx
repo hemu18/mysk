@@ -42,7 +42,8 @@ interface Profile {
   id: string;
   name: string;
   current_role: string;
-  target_role: string;
+  target_roles: string[] | null;
+  target_companies: string[] | null;
   industry: string;
   experience_level: string;
 }
@@ -142,7 +143,8 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
         body: { 
           profileData: {
             currentRole: profile.current_role,
-            targetRole: profile.target_role,
+            targetRoles: profile.target_roles || [],
+            targetCompanies: profile.target_companies || [],
             industry: profile.industry,
             experienceLevel: profile.experience_level
           },
@@ -273,7 +275,12 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
               Welcome back, <span className="gradient-text">{profile.name}</span>
             </h1>
             <p className="text-muted-foreground max-w-2xl mx-auto">
-              Real-time analysis for {profile.current_role} → {profile.target_role} in {profile.industry}
+              Real-time analysis for {profile.current_role} → {profile.target_roles?.join(', ') || 'Multiple Roles'} in {profile.industry}
+              {profile.target_companies && profile.target_companies.length > 0 && (
+                <span className="block text-sm mt-1">
+                  Target companies: {profile.target_companies.join(', ')}
+                </span>
+              )}
             </p>
           </div>
 
