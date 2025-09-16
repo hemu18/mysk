@@ -53,43 +53,39 @@ serve(async (req) => {
 
     console.log('Job search request:', { targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations });
 
-    // Read Adzuna credentials (for real listings)
-    const ADZUNA_APP_ID = Deno.env.get('ADZUNA_APP_ID');
-    const ADZUNA_APP_KEY = Deno.env.get('ADZUNA_APP_KEY');
-    const country = getAdzunaCountryCode(currentLocation, preferredLocations);
+    // Read JSearch/RapidAPI credentials (for real listings)
+    const RAPIDAPI_KEY = Deno.env.get('RAPIDAPI_KEY');
+    
+    if (!RAPIDAPI_KEY) {
+      console.log('RapidAPI key not configured, returning empty results');
+      return new Response(JSON.stringify({
+        success: true,
+        results: []
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
+    const country = getCountryForJSearch(currentLocation, preferredLocations);
     const results: CompanyJobsResult[] = [];
 
     // Search each target company
     for (const company of targetCompanies) {
-      console.log(`Searching jobs for ${company}...`);
+      console.log(`Searching jobs for ${company} using JSearch...`);
 
       let allJobs: JobOpening[] = [];
       try {
-        // Prefer real listings from Adzuna if credentials are present
-        if (ADZUNA_APP_ID && ADZUNA_APP_KEY) {
-          allJobs = await fetchAdzunaJobs({
-            company,
-            targetRoles,
-            country,
-            currentLocation,
-            preferredLocations,
-            appId: ADZUNA_APP_ID,
-            appKey: ADZUNA_APP_KEY,
-          });
-        } else {
-          console.warn('Adzuna not configured. Returning no real listings.');
-          allJobs = [];
-        }
+        allJobs = await fetchJSearchJobs({
+          company,
+          targetRoles,
+          country,
+          currentLocation,
+          preferredLocations,
+          rapidApiKey: RAPIDAPI_KEY,
+        });
       } catch (e) {
-        console.error('Adzuna fetch failed, falling back to mock for', company, e);
-        // Controlled minimal fallback to avoid empty UI
-        const [linkedinJobs, indeedJobs, glassdoorJobs] = await Promise.all([
-          searchLinkedInJobs(company, targetRoles),
-          searchIndeedJobs(company, targetRoles),
-          searchGlassdoorJobs(company, targetRoles)
-        ]);
-        allJobs = [...linkedinJobs, ...indeedJobs, ...glassdoorJobs];
+        console.error('JSearch fetch failed for', company, e);
+        allJobs = [];
       }
       
       // Calculate match scores and filter
@@ -149,98 +145,231 @@ serve(async (req) => {
   }
 });
 
-// Real jobs via Adzuna (accurate listings with exact source URLs)
-function getAdzunaCountryCode(currentLocation?: string, preferredLocations?: string[]): string {
+// Real jobs via JSearch API (accurate listings with exact source URLs)
+function getCountryForJSearch(currentLocation?: string, preferredLocations?: string[]): string {
   const text = `${currentLocation || ''} ${(preferredLocations || []).join(' ')}`.toLowerCase();
-  if (/(india|bangalore|bengaluru|chennai|hyderabad|mumbai|pune|gurugram|delhi|noida)/.test(text)) return 'in';
-  if (/(united kingdom|london|uk|england|scotland|wales|northern ireland)/.test(text)) return 'gb';
-  if (/(australia|sydney|melbourne|au)/.test(text)) return 'au';
-  if (/(canada|toronto|vancouver|ca)/.test(text)) return 'ca';
-  if (/(netherlands|amsterdam|nl)/.test(text)) return 'nl';
-  if (/(france|paris|fr)/.test(text)) return 'fr';
-  if (/(germany|berlin|de)/.test(text)) return 'de';
-  return 'us';
+  if (/(india|bangalore|bengaluru|chennai|hyderabad|mumbai|pune|gurugram|delhi|noida)/.test(text)) return 'India';
+  if (/(united kingdom|london|uk|england|scotland|wales|northern ireland)/.test(text)) return 'United Kingdom';
+  if (/(australia|sydney|melbourne|au)/.test(text)) return 'Australia';
+  if (/(canada|toronto|vancouver|ca)/.test(text)) return 'Canada';
+  if (/(netherlands|amsterdam|nl)/.test(text)) return 'Netherlands';
+  if (/(france|paris|fr)/.test(text)) return 'France';
+  if (/(germany|berlin|de)/.test(text)) return 'Germany';
+  return 'United States';
 }
 
-interface FetchAdzunaParams {
+interface FetchJSearchParams {
   company: string;
   targetRoles: string[];
   country: string;
   currentLocation?: string;
   preferredLocations?: string[];
-  appId: string;
-  appKey: string;
+  rapidApiKey: string;
 }
 
-async function fetchAdzunaJobs({ company, targetRoles, country, currentLocation, preferredLocations, appId, appKey }: FetchAdzunaParams): Promise<JobOpening[]> {
-  const endpoint = new URL(`https://api.adzuna.com/v1/api/jobs/${country}/search/1`);
-  endpoint.searchParams.set('app_id', appId);
-  endpoint.searchParams.set('app_key', appKey);
-  endpoint.searchParams.set('results_per_page', '50');
-  endpoint.searchParams.set('title_only', '1');
+async function fetchJSearchJobs({ company, targetRoles, country, currentLocation, preferredLocations, rapidApiKey }: FetchJSearchParams): Promise<JobOpening[]> {
+  const allJobs: JobOpening[] = [];
+  
+  // Search for each target role
+  for (const role of targetRoles.slice(0, 3)) { // Limit to 3 roles to avoid API limits
+    try {
+      // Build search query
+      let query = `${role} ${company}`.trim();
+      
+      // JSearch API endpoint
+      const jsearchUrl = 'https://jsearch.p.rapidapi.com/search';
+      const params = new URLSearchParams({
+        query: query,
+        page: '1',
+        num_pages: '1',
+        country: country,
+        employment_types: 'FULLTIME,PARTTIME,CONTRACTOR',
+      });
 
-  // Build role query (OR across role titles)
-  const roleTitles = targetRoles.length > 0
-    ? targetRoles.map((r) => generateJobTitle(r))
-    : ['Product Manager'];
-  endpoint.searchParams.set('what_or', roleTitles.join(','));
+      console.log(`Searching JSearch for: ${query} in ${country}`);
+      
+      const response = await fetch(`${jsearchUrl}?${params}`, {
+        method: 'GET',
+        headers: {
+          'X-RapidAPI-Key': rapidApiKey,
+          'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
+        },
+      });
+      
+      if (!response.ok) {
+        console.error(`JSearch API error: ${response.status} ${response.statusText}`);
+        const errorText = await response.text();
+        console.error('Error response:', errorText);
+        continue;
+      }
 
-  // Company + location filters (best-effort)
-  endpoint.searchParams.set('company', company);
-  if (currentLocation) endpoint.searchParams.set('where', currentLocation);
+      const data = await response.json();
+      console.log(`JSearch response for ${query}:`, {
+        status: data.status,
+        resultsCount: data.data?.length || 0
+      });
 
-  const res = await fetch(endpoint.toString());
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Adzuna HTTP ${res.status}: ${text}`);
+      if (data.status === 'OK' && data.data && data.data.length > 0) {
+        const mappedJobs = data.data
+          // Filter to match the company (case-insensitive)
+          .filter((job: any) => {
+            const jobCompany = (job.employer_name || '').toLowerCase();
+            return jobCompany.includes(company.toLowerCase()) || company.toLowerCase().includes(jobCompany);
+          })
+          .map((job: any, idx: number): JobOpening => {
+            const applyUrl: string = job.job_apply_link || job.job_google_link || '';
+            const hostname = (() => {
+              try { return new URL(applyUrl).hostname.replace(/^www\./, ''); } catch { return 'jsearch'; }
+            })();
+            
+            const title: string = job.job_title || role;
+            const comp: string = job.employer_name || company;
+            const loc: string = job.job_city && job.job_state 
+              ? `${job.job_city}, ${job.job_state}` 
+              : job.job_country || currentLocation || 'Remote';
+            const created: string = job.job_posted_at_datetime_utc 
+              ? new Date(job.job_posted_at_datetime_utc).toISOString().slice(0, 10)
+              : new Date().toISOString().slice(0, 10);
+            
+            const salaryRange = (job.job_min_salary && job.job_max_salary)
+              ? `$${Math.round(job.job_min_salary/1000)}K - $${Math.round(job.job_max_salary/1000)}K`
+              : job.job_salary_currency && job.job_salary_period 
+                ? `Competitive ${job.job_salary_period} salary`
+                : 'Competitive salary';
+                
+            const expLevel = /vp|vice president|head|director|sr\.?\s*director|senior director/i.test(title)
+              ? 'executive'
+              : /senior|lead|principal/i.test(title)
+                ? 'senior'
+                : 'mid';
+                
+            const jobType = job.job_employment_type?.toLowerCase() || 'full-time';
+
+            // Extract skills from job description and highlights
+            const description = job.job_description || '';
+            const qualifications = job.job_highlights?.Qualifications || [];
+            const responsibilities = job.job_highlights?.Responsibilities || [];
+            
+            const requiredSkills = extractSkillsFromText([description, ...qualifications].join(' '));
+            const preferredSkills = extractSkillsFromText([...responsibilities].join(' '));
+
+            return {
+              id: `jsearch-${company}-${idx}-${job.job_id || ''}`,
+              title,
+              company: comp,
+              location: loc,
+              type: jobType,
+              experience_level: expLevel,
+              salary_range: salaryRange,
+              required_skills: requiredSkills.slice(0, 5),
+              preferred_skills: preferredSkills.slice(0, 5),
+              description: description || `${title} at ${comp}`,
+              posted_date: created,
+              match_score: 0, // calculated later
+              source: hostname,
+              apply_url: applyUrl,
+            };
+          });
+
+        allJobs.push(...mappedJobs);
+      }
+    } catch (error) {
+      console.error(`Error searching for ${role} at ${company}:`, error);
+      continue;
+    }
   }
-  const json: any = await res.json();
-  const items: any[] = Array.isArray(json?.results) ? json.results : [];
 
-  return items
-    // extra company guard
-    .filter((it) => {
-      const disp = it?.company?.display_name?.toLowerCase?.() || '';
-      return company ? disp.includes(company.toLowerCase()) : true;
-    })
-    .map((it, idx): JobOpening => {
-      const applyUrl: string = it.redirect_url || '';
-      const hostname = (() => {
-        try { return new URL(applyUrl).hostname.replace(/^www\./, ''); } catch { return 'source'; }
-      })();
-      const title: string = it.title || roleTitles[0] || 'Job';
-      const comp: string = it?.company?.display_name || company;
-      const loc: string = it?.location?.display_name || json?.location?.display_name || 'Remote';
-      const created: string = (it.created || new Date().toISOString()).slice(0, 10);
-      const salaryRange = (it.salary_min && it.salary_max)
-        ? `$${Math.round(it.salary_min).toLocaleString()} - $${Math.round(it.salary_max).toLocaleString()}`
-        : undefined;
-      const expLevel = /vp|vice president|head|director|sr\.?\s*director|senior director/i.test(title)
-        ? 'executive'
-        : /senior|lead|principal/i.test(title)
-          ? 'senior'
-          : 'mid';
-      const jobType = typeof it.contract_time === 'string'
-        ? (it.contract_time.includes('part') ? 'part-time' : it.contract_time.includes('contract') ? 'contract' : 'full-time')
-        : 'full-time';
+  return allJobs;
+}
 
-      return {
-        id: `adzuna-${company}-${idx}-${it.id ?? ''}`,
-        title,
-        company: comp,
-        location: loc,
-        type: jobType,
-        experience_level: expLevel,
-        salary_range: salaryRange,
-        required_skills: [],
-        preferred_skills: [],
-        description: it.description || `${title} at ${comp}`,
-        posted_date: created,
-        match_score: 0, // calculated later
-        source: hostname,
-        apply_url: applyUrl,
-      };
-    });
+// Helper function to extract skills from text
+function extractSkillsFromText(text: string): string[] {
+  const commonSkills = [
+    'JavaScript', 'TypeScript', 'Python', 'Java', 'React', 'Node.js', 'SQL', 'AWS', 'Docker', 'Kubernetes',
+    'GraphQL', 'REST API', 'MongoDB', 'PostgreSQL', 'Redis', 'Git', 'Jenkins', 'CI/CD', 'Agile', 'Scrum',
+    'Machine Learning', 'Data Science', 'Analytics', 'Product Management', 'User Research', 'A/B Testing',
+    'Figma', 'Sketch', 'UI/UX', 'CSS', 'HTML', 'Vue.js', 'Angular', 'Express.js', 'Spring Boot',
+    'TensorFlow', 'PyTorch', 'Pandas', 'NumPy', 'Tableau', 'Power BI', 'Spark', 'Hadoop', 'Kafka',
+    'Leadership', 'Communication', 'Project Management', 'Problem Solving', 'Teamwork', 'Strategic Planning'
+  ];
+  
+  const lowerText = text.toLowerCase();
+  return commonSkills.filter(skill => 
+    lowerText.includes(skill.toLowerCase())
+  );
+}
+
+// Calculate match score based on various factors
+function calculateMatchScore(
+  job: JobOpening, 
+  userSkills: string[], 
+  targetRoles: string[], 
+  currentLocation?: string, 
+  preferredLocations?: string[]
+): number {
+  let score = 50; // Base score
+  
+  // Role match (30 points max)
+  const jobTitle = job.title.toLowerCase();
+  const roleMatch = targetRoles.some(role => 
+    jobTitle.includes(role.toLowerCase()) || role.toLowerCase().includes(jobTitle.split(' ')[0])
+  );
+  if (roleMatch) score += 30;
+  
+  // Skills match (20 points max)
+  const userSkillsLower = userSkills.map(s => s.toLowerCase());
+  const jobSkills = [...job.required_skills, ...job.preferred_skills].map(s => s.toLowerCase());
+  const matchingSkills = jobSkills.filter(skill => 
+    userSkillsLower.some(userSkill => userSkill.includes(skill) || skill.includes(userSkill))
+  );
+  const skillsMatchPercentage = jobSkills.length > 0 ? matchingSkills.length / jobSkills.length : 0;
+  score += Math.floor(skillsMatchPercentage * 20);
+  
+  // Location match (10 points max)
+  const locationScore = getLocationMatchScore(job.location, currentLocation, preferredLocations);
+  score += Math.floor(locationScore * 10);
+  
+  // Experience level match (10 points max)
+  // This is a simplified check - you might want to make this more sophisticated
+  score += 10;
+  
+  return Math.min(score, 100);
+}
+
+// Calculate location match score (0-1)
+function getLocationMatchScore(jobLocation: string, currentLocation?: string, preferredLocations?: string[]): number {
+  if (!jobLocation) return 0.5;
+  
+  const jobLoc = jobLocation.toLowerCase();
+  
+  // Check if it's remote
+  if (jobLoc.includes('remote')) return 1;
+  
+  // Check current location match
+  if (currentLocation && jobLoc.includes(currentLocation.toLowerCase())) return 1;
+  
+  // Check preferred locations match
+  if (preferredLocations) {
+    for (const prefLoc of preferredLocations) {
+      if (jobLoc.includes(prefLoc.toLowerCase())) return 0.9;
+    }
+  }
+  
+  // Same country/region gets partial score
+  if (currentLocation) {
+    const currentLoc = currentLocation.toLowerCase();
+    if ((jobLoc.includes('india') && currentLoc.includes('india')) ||
+        (jobLoc.includes('usa') && currentLoc.includes('usa')) ||
+        (jobLoc.includes('united states') && currentLoc.includes('united states'))) {
+      return 0.7;
+    }
+  }
+  
+  return 0.3; // Different location
+}
+
+function formatDate(date: Date): string {
+  return date.toISOString().split('T')[0];
 }
 
 // Mock LinkedIn job search
