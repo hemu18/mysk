@@ -14,6 +14,8 @@ export interface JobOpening {
   description: string;
   posted_date: string;
   match_score: number; // 0-100
+  source?: string; // "LinkedIn", "Indeed", "Glassdoor"
+  apply_url?: string; // Direct link to apply
 }
 
 export interface CompanyJobsResult {
@@ -40,7 +42,9 @@ const MOCK_JOB_DATA: JobOpening[] = [
     preferred_skills: ["AI/ML Product Development", "Enterprise SaaS", "Platform Strategy"],
     description: "Lead product strategy and execution for Microsoft's enterprise platform...",
     posted_date: "2025-01-14",
-    match_score: 92
+    match_score: 92,
+    source: "LinkedIn",
+    apply_url: "https://www.linkedin.com/jobs/search/?keywords=Senior%20Director%20Product%20Microsoft"
   },
   {
     id: "2",
@@ -54,7 +58,9 @@ const MOCK_JOB_DATA: JobOpening[] = [
     preferred_skills: ["Go-to-Market Strategy", "Customer-Centric Innovation", "Platform Strategy & Scaling"],
     description: "Drive product innovation and strategy for Google Cloud products...",
     posted_date: "2025-01-13",
-    match_score: 89
+    match_score: 89,
+    source: "Indeed",
+    apply_url: "https://www.indeed.com/jobs?q=Director%20Product%20Management%20Google"
   },
   {
     id: "3",
@@ -68,7 +74,9 @@ const MOCK_JOB_DATA: JobOpening[] = [
     preferred_skills: ["AI & Data-Driven Innovation", "Customer Experience (CX) Engagement & Storytelling", "Competitive Analysis"],
     description: "Lead product vision and strategy for Salesforce's core platform...",
     posted_date: "2025-01-12",
-    match_score: 94
+    match_score: 94,
+    source: "Glassdoor",
+    apply_url: "https://www.glassdoor.com/Job/jobs.htm?sc.keyword=VP%20Product%20Salesforce"
   },
   {
     id: "4",
@@ -172,6 +180,47 @@ const MOCK_JOB_DATA: JobOpening[] = [
 
 export class JobMatchingService {
   static async findMatchingJobs(
+    targetCompanies: string[],
+    targetRoles: string[],
+    userSkills: string[],
+    experienceLevel: string
+  ): Promise<CompanyJobsResult[]> {
+    try {
+      // Import Supabase client
+      const { supabase } = await import("@/integrations/supabase/client");
+      
+      console.log('Calling real-time job search for:', { targetCompanies, targetRoles, userSkills, experienceLevel });
+      
+      // Call the edge function for real-time job search
+      const { data, error } = await supabase.functions.invoke('search-jobs', {
+        body: {
+          targetCompanies,
+          targetRoles,
+          userSkills,
+          experienceLevel
+        }
+      });
+
+      if (error) {
+        console.error('Edge function error:', error);
+        throw error;
+      }
+
+      if (data?.success && data?.results) {
+        console.log('Real-time job search results:', data.results);
+        return data.results;
+      } else {
+        console.warn('No results from real-time search, falling back to mock data');
+        return await JobMatchingService.getMockResults(targetCompanies, targetRoles, userSkills, experienceLevel);
+      }
+    } catch (error) {
+      console.error('Real-time job search failed, using mock data:', error);
+      return await JobMatchingService.getMockResults(targetCompanies, targetRoles, userSkills, experienceLevel);
+    }
+  }
+
+  // Fallback to mock data if real-time search fails
+  static async getMockResults(
     targetCompanies: string[],
     targetRoles: string[],
     userSkills: string[],

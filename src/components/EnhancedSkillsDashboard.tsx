@@ -1114,6 +1114,11 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                           {job.salary_range}
                                         </span>
                                       )}
+                                      {job.source && (
+                                        <Badge variant="outline" className="text-xs">
+                                          {job.source}
+                                        </Badge>
+                                      )}
                                     </div>
                                   </div>
                                   <Badge variant={job.match_score >= 80 ? "default" : job.match_score >= 60 ? "secondary" : "outline"}>
@@ -1149,6 +1154,27 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                     </div>
                                   )}
                                 </div>
+
+                                {/* Apply button with source link */}
+                                {job.apply_url && (
+                                  <div className="mt-4 pt-3 border-t">
+                                    <Button
+                                      asChild
+                                      className="w-full"
+                                      size="sm"
+                                    >
+                                      <a 
+                                        href={job.apply_url} 
+                                        target="_blank" 
+                                        rel="noopener noreferrer"
+                                        className="flex items-center justify-center gap-2"
+                                      >
+                                        <ExternalLink className="h-4 w-4" />
+                                        Apply on {job.source || 'Job Portal'}
+                                      </a>
+                                    </Button>
+                                  </div>
+                                )}
                               </div>
                             ))}
                             
