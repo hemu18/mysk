@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   const [isGeneratingGoals, setIsGeneratingGoals] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -45,6 +46,77 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   const [skillLevel, setSkillLevel] = useState(5);
   const [bulkSkillsInput, setBulkSkillsInput] = useState("");
   const [bulkLevel, setBulkLevel] = useState(5);
+
+  // Load existing profile data
+  const loadExistingProfile = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Load profile data
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      if (profile) {
+        setName(profile.name || "");
+        setEmail(profile.email || user.email || "");
+        setCurrentRole(profile.current_role || "");
+        setTargetRoles(profile.target_roles || []);
+        setTargetCompanies(profile.target_companies || []);
+        setIndustry(profile.industry || "");
+        setExperienceLevel(profile.experience_level || "");
+        setBio(profile.bio || "");
+        setCareerGoals(profile.career_goals || "");
+
+        // Load skills
+        const { data: skillsData, error: skillsError } = await supabase
+          .from('skills')
+          .select('skill_name, skill_level')
+          .eq('profile_id', profile.id);
+
+        if (skillsError) throw skillsError;
+
+        if (skillsData) {
+          setSkills(skillsData.map(skill => ({
+            name: skill.skill_name,
+            level: skill.skill_level
+          })));
+        }
+      } else {
+        // Set default email from auth user
+        setEmail(user.email || "");
+      }
+    } catch (error) {
+      console.error('Error loading profile:', error);
+      toast({
+        title: "Notice",
+        description: "Starting with a fresh profile. Any existing data will be loaded if available.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Load profile on component mount
+  useEffect(() => {
+    loadExistingProfile();
+  }, []);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="text-muted-foreground">Loading your profile...</p>
+        </div>
+      </div>
+    );
+  }
 
   const handleSkillAdd = () => {
     if (newSkill.trim()) {

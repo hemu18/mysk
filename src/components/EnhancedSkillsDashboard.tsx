@@ -123,6 +123,32 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
             .slice(0, 5); // Top 5 gaps
         }
 
+        // Generate targeted source links based on user's role and target roles
+        const generateTargetedLinks = () => {
+          const currentRole = encodeURIComponent(profile?.current_role || 'Product Manager');
+          const targetRole = profile?.target_roles?.[0] ? encodeURIComponent(
+            profile.target_roles[0].replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+          ) : encodeURIComponent('Senior Product Manager'); 
+          
+          return [
+            {
+              url: `https://www.glassdoor.com/Salaries/${targetRole.toLowerCase().replace(/ /g, '-')}-salary-SRCH_KO0,${targetRole.length}.htm`,
+              title: "Glassdoor",
+              description: `Salary benchmarks for ${targetRole}`
+            },
+            {
+              url: `https://www.linkedin.com/jobs/search/?keywords=${targetRole}&location=United%20States`,
+              title: "LinkedIn Jobs", 
+              description: `${targetRole} job opportunities`
+            },
+            {
+              url: `https://www.indeed.com/jobs?q=${targetRole}&l=United+States`,
+              title: "Indeed",
+              description: `Current ${targetRole} market demand`
+            }
+          ];
+        };
+
         setAnalysisData({
           skillAnalysis: Array.isArray(analysisResult.analysis_data) ? analysisResult.analysis_data : [],
           skillGaps: skillGaps,
@@ -159,7 +185,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
             }
           ],
           marketInsights: analysisResult.market_insights || {},
-          sourceLinks: Array.isArray(analysisResult.source_links) ? analysisResult.source_links : []
+          sourceLinks: generateTargetedLinks()
         });
       }
 
