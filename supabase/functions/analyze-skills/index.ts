@@ -115,9 +115,15 @@ serve(async (req) => {
 
     let analysisResult;
     try {
-      analysisResult = JSON.parse(data.choices[0].message.content);
+      const raw = data?.choices?.[0]?.message?.content || '';
+      // Strip code fences if present and extract JSON object safely
+      const cleaned = raw.replace(/```json|```/g, '').trim();
+      const start = cleaned.indexOf('{');
+      const end = cleaned.lastIndexOf('}');
+      const jsonText = start >= 0 && end > start ? cleaned.substring(start, end + 1) : cleaned;
+      analysisResult = JSON.parse(jsonText);
     } catch (parseError) {
-      console.error('Failed to parse JSON response:', data.choices[0].message.content);
+      console.error('Failed to parse JSON response:', data?.choices?.[0]?.message?.content);
       throw new Error('Invalid analysis format received');
     }
 
