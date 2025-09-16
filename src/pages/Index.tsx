@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Navigation } from "@/components/Navigation";
 import { EnhancedProfileCreation } from "@/components/EnhancedProfileCreation";
 import { EnhancedSkillsDashboard } from "@/components/EnhancedSkillsDashboard";
+import { ATSAnalyzer } from "@/components/ATSAnalyzer";
 import { AuthWrapper } from "@/components/AuthWrapper";
 import { ArrowRight, Brain, Target, TrendingUp, Users, BookOpen, Award, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +14,7 @@ import heroImage from "@/assets/hero-learning.jpg";
 
 const Index = () => {
   const { toast } = useToast();
-  const [currentView, setCurrentView] = useState<'home' | 'profile' | 'dashboard'>('home');
+  const [currentView, setCurrentView] = useState<'home' | 'profile' | 'dashboard' | 'ats'>('home');
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -33,6 +34,10 @@ const Index = () => {
 
         if (currentView === 'dashboard') {
           return <EnhancedSkillsDashboard onBack={() => setCurrentView('home')} />;
+        }
+
+        if (currentView === 'ats') {
+          return <ATSAnalyzer />;
         }
 
         return (

@@ -8,3 +8,6 @@ verify_jwt = true
 
 [functions.search-jobs]
 verify_jwt = true
+
+[functions.ats-analyzer]
+verify_jwt = true

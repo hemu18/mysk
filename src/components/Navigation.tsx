@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { User, Brain, Menu } from "lucide-react";
 
 interface NavigationProps {
-  onNavigate: (view: 'home' | 'profile' | 'dashboard') => void;
+  onNavigate: (view: 'home' | 'profile' | 'dashboard' | 'ats') => void;
 }
 
 export const Navigation = ({ onNavigate }: NavigationProps) => {
@@ -28,6 +28,9 @@ export const Navigation = ({ onNavigate }: NavigationProps) => {
           </Button>
           <Button variant="ghost" onClick={() => onNavigate('dashboard')}>
             Dashboard
+          </Button>
+          <Button variant="ghost" onClick={() => onNavigate('ats')}>
+            ATS Analyzer
           </Button>
         </div>
         
