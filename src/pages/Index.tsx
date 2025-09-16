@@ -30,11 +30,11 @@ const Index = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div className="space-y-8 animate-fade-in">
               <div className="space-y-4">
-                <Badge className="bg-primary/20 text-primary border-primary/30 hover:bg-primary/30">
+                <Badge className="badge-enhanced animate-pulse">
                   🚀 AI-Powered Skill Enhancement
                 </Badge>
                 <h1 className="text-4xl md:text-6xl font-bold leading-tight">
-                  <span className="gradient-text">Elevate</span> Your
+                  <span className="gradient-gold">Elevate</span> Your
                   <br />
                   Career Skills
                 </h1>
