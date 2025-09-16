@@ -53,21 +53,44 @@ serve(async (req) => {
 
     console.log('Job search request:', { targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations });
 
+    // Read Adzuna credentials (for real listings)
+    const ADZUNA_APP_ID = Deno.env.get('ADZUNA_APP_ID');
+    const ADZUNA_APP_KEY = Deno.env.get('ADZUNA_APP_KEY');
+    const country = getAdzunaCountryCode(currentLocation, preferredLocations);
+
     const results: CompanyJobsResult[] = [];
 
     // Search each target company
     for (const company of targetCompanies) {
       console.log(`Searching jobs for ${company}...`);
-      
-      // Search across multiple platforms
-      const [linkedinJobs, indeedJobs, glassdoorJobs] = await Promise.all([
-        searchLinkedInJobs(company, targetRoles),
-        searchIndeedJobs(company, targetRoles),
-        searchGlassdoorJobs(company, targetRoles)
-      ]);
-      
-      // Combine all jobs
-      const allJobs = [...linkedinJobs, ...indeedJobs, ...glassdoorJobs];
+
+      let allJobs: JobOpening[] = [];
+      try {
+        // Prefer real listings from Adzuna if credentials are present
+        if (ADZUNA_APP_ID && ADZUNA_APP_KEY) {
+          allJobs = await fetchAdzunaJobs({
+            company,
+            targetRoles,
+            country,
+            currentLocation,
+            preferredLocations,
+            appId: ADZUNA_APP_ID,
+            appKey: ADZUNA_APP_KEY,
+          });
+        } else {
+          console.warn('Adzuna not configured. Returning no real listings.');
+          allJobs = [];
+        }
+      } catch (e) {
+        console.error('Adzuna fetch failed, falling back to mock for', company, e);
+        // Controlled minimal fallback to avoid empty UI
+        const [linkedinJobs, indeedJobs, glassdoorJobs] = await Promise.all([
+          searchLinkedInJobs(company, targetRoles),
+          searchIndeedJobs(company, targetRoles),
+          searchGlassdoorJobs(company, targetRoles)
+        ]);
+        allJobs = [...linkedinJobs, ...indeedJobs, ...glassdoorJobs];
+      }
       
       // Calculate match scores and filter
       const jobsWithScores = allJobs.map(job => ({
@@ -125,6 +148,100 @@ serve(async (req) => {
     });
   }
 });
+
+// Real jobs via Adzuna (accurate listings with exact source URLs)
+function getAdzunaCountryCode(currentLocation?: string, preferredLocations?: string[]): string {
+  const text = `${currentLocation || ''} ${(preferredLocations || []).join(' ')}`.toLowerCase();
+  if (/(india|bangalore|bengaluru|chennai|hyderabad|mumbai|pune|gurugram|delhi|noida)/.test(text)) return 'in';
+  if (/(united kingdom|london|uk|england|scotland|wales|northern ireland)/.test(text)) return 'gb';
+  if (/(australia|sydney|melbourne|au)/.test(text)) return 'au';
+  if (/(canada|toronto|vancouver|ca)/.test(text)) return 'ca';
+  if (/(netherlands|amsterdam|nl)/.test(text)) return 'nl';
+  if (/(france|paris|fr)/.test(text)) return 'fr';
+  if (/(germany|berlin|de)/.test(text)) return 'de';
+  return 'us';
+}
+
+interface FetchAdzunaParams {
+  company: string;
+  targetRoles: string[];
+  country: string;
+  currentLocation?: string;
+  preferredLocations?: string[];
+  appId: string;
+  appKey: string;
+}
+
+async function fetchAdzunaJobs({ company, targetRoles, country, currentLocation, preferredLocations, appId, appKey }: FetchAdzunaParams): Promise<JobOpening[]> {
+  const endpoint = new URL(`https://api.adzuna.com/v1/api/jobs/${country}/search/1`);
+  endpoint.searchParams.set('app_id', appId);
+  endpoint.searchParams.set('app_key', appKey);
+  endpoint.searchParams.set('results_per_page', '50');
+  endpoint.searchParams.set('title_only', '1');
+
+  // Build role query (OR across role titles)
+  const roleTitles = targetRoles.length > 0
+    ? targetRoles.map((r) => generateJobTitle(r))
+    : ['Product Manager'];
+  endpoint.searchParams.set('what_or', roleTitles.join(','));
+
+  // Company + location filters (best-effort)
+  endpoint.searchParams.set('company', company);
+  if (currentLocation) endpoint.searchParams.set('where', currentLocation);
+
+  const res = await fetch(endpoint.toString());
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Adzuna HTTP ${res.status}: ${text}`);
+  }
+  const json: any = await res.json();
+  const items: any[] = Array.isArray(json?.results) ? json.results : [];
+
+  return items
+    // extra company guard
+    .filter((it) => {
+      const disp = it?.company?.display_name?.toLowerCase?.() || '';
+      return company ? disp.includes(company.toLowerCase()) : true;
+    })
+    .map((it, idx): JobOpening => {
+      const applyUrl: string = it.redirect_url || '';
+      const hostname = (() => {
+        try { return new URL(applyUrl).hostname.replace(/^www\./, ''); } catch { return 'source'; }
+      })();
+      const title: string = it.title || roleTitles[0] || 'Job';
+      const comp: string = it?.company?.display_name || company;
+      const loc: string = it?.location?.display_name || json?.location?.display_name || 'Remote';
+      const created: string = (it.created || new Date().toISOString()).slice(0, 10);
+      const salaryRange = (it.salary_min && it.salary_max)
+        ? `$${Math.round(it.salary_min).toLocaleString()} - $${Math.round(it.salary_max).toLocaleString()}`
+        : undefined;
+      const expLevel = /vp|vice president|head|director|sr\.?\s*director|senior director/i.test(title)
+        ? 'executive'
+        : /senior|lead|principal/i.test(title)
+          ? 'senior'
+          : 'mid';
+      const jobType = typeof it.contract_time === 'string'
+        ? (it.contract_time.includes('part') ? 'part-time' : it.contract_time.includes('contract') ? 'contract' : 'full-time')
+        : 'full-time';
+
+      return {
+        id: `adzuna-${company}-${idx}-${it.id ?? ''}`,
+        title,
+        company: comp,
+        location: loc,
+        type: jobType,
+        experience_level: expLevel,
+        salary_range: salaryRange,
+        required_skills: [],
+        preferred_skills: [],
+        description: it.description || `${title} at ${comp}`,
+        posted_date: created,
+        match_score: 0, // calculated later
+        source: hostname,
+        apply_url: applyUrl,
+      };
+    });
+}
 
 // Mock LinkedIn job search
 async function searchLinkedInJobs(company: string, targetRoles: string[]): Promise<JobOpening[]> {
