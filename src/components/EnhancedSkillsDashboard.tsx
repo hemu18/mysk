@@ -1182,7 +1182,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                             )}
 
                             {/* Skills Gap Analysis */}
-                            {companyResult.skills_gap && companyResult.skills_gap.length > 0 && (
+                            {companyResult.skills_gap && (companyResult.skills_gap.missing_skills?.length > 0 || companyResult.skills_gap.skills_to_improve?.length > 0) && (
                               <div className="mt-4 p-4 bg-yellow-50 dark:bg-yellow-950 rounded-lg border border-yellow-200 dark:border-yellow-800">
                                 <h4 className="font-medium text-yellow-800 dark:text-yellow-200 mb-2">
                                   Skills Gap Analysis for {companyResult.company}
@@ -1190,12 +1190,31 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                                 <p className="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
                                   Consider developing these skills to improve your match rate:
                                 </p>
-                                <div className="flex flex-wrap gap-2">
-                                  {companyResult.skills_gap.map((skill, index) => (
-                                    <Badge key={index} variant="outline" className="border-yellow-400 text-yellow-700">
-                                      {skill}
-                                    </Badge>
-                                  ))}
+                                <div className="space-y-3">
+                                  {companyResult.skills_gap.missing_skills && companyResult.skills_gap.missing_skills.length > 0 && (
+                                    <div>
+                                      <p className="text-xs font-medium text-yellow-800 dark:text-yellow-200 mb-2">Missing Skills:</p>
+                                      <div className="flex flex-wrap gap-2">
+                                        {companyResult.skills_gap.missing_skills.map((skill, index) => (
+                                          <Badge key={index} variant="outline" className="border-red-400 text-red-700 dark:text-red-300">
+                                            {skill}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                  {companyResult.skills_gap.skills_to_improve && companyResult.skills_gap.skills_to_improve.length > 0 && (
+                                    <div>
+                                      <p className="text-xs font-medium text-yellow-800 dark:text-yellow-200 mb-2">Skills to Improve:</p>
+                                      <div className="flex flex-wrap gap-2">
+                                        {companyResult.skills_gap.skills_to_improve.map((skill, index) => (
+                                          <Badge key={index} variant="outline" className="border-yellow-400 text-yellow-700 dark:text-yellow-300">
+                                            {skill}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             )}
