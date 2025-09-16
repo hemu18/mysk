@@ -508,46 +508,198 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                         { value: "technical-co-founder", label: "Technical Co-Founder" }
                       ]}
                       selected={targetRoles}
-                      onChange={setTargetRoles}
-                      placeholder="Select target roles..."
+                      onChange={(values) => {
+                        if (values.length <= 3) {
+                          setTargetRoles(values);
+                        } else {
+                          toast({
+                            title: "Selection Limit",
+                            description: "You can select maximum 3 target roles",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                      placeholder="Select up to 3 target roles..."
                     />
+                    {targetRoles.length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {targetRoles.length}/3 roles selected
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label>Target Companies (Optional)</Label>
                     <MultiSelect
                       options={[
-                        { value: "google", label: "Google" },
-                        { value: "microsoft", label: "Microsoft" },
-                        { value: "amazon", label: "Amazon" },
-                        { value: "apple", label: "Apple" },
-                        { value: "meta", label: "Meta" },
-                        { value: "netflix", label: "Netflix" },
-                        { value: "tesla", label: "Tesla" },
-                        { value: "salesforce", label: "Salesforce" },
-                        { value: "uber", label: "Uber" },
-                        { value: "airbnb", label: "Airbnb" },
-                        { value: "stripe", label: "Stripe" },
-                        { value: "spotify", label: "Spotify" },
-                        { value: "linkedin", label: "LinkedIn" },
-                        { value: "twitter", label: "Twitter/X" },
+                        // Tech Giants
+                        { value: "accenture", label: "Accenture" },
                         { value: "adobe", label: "Adobe" },
-                        { value: "nvidia", label: "NVIDIA" },
-                        { value: "intel", label: "Intel" },
-                        { value: "oracle", label: "Oracle" },
-                        { value: "ibm", label: "IBM" },
+                        { value: "airbnb", label: "Airbnb" },
+                        { value: "akamai", label: "Akamai" },
+                        { value: "amazon", label: "Amazon" },
+                        { value: "amd", label: "AMD" },
+                        { value: "apple", label: "Apple" },
+                        { value: "atlassian", label: "Atlassian" },
+                        { value: "autodesk", label: "Autodesk" },
+                        { value: "booking", label: "Booking.com" },
+                        { value: "box", label: "Box" },
+                        { value: "canva", label: "Canva" },
                         { value: "cisco", label: "Cisco" },
-                        { value: "vmware", label: "VMware" },
-                        { value: "snowflake", label: "Snowflake" },
+                        { value: "cloudflare", label: "Cloudflare" },
+                        { value: "coinbase", label: "Coinbase" },
+                        { value: "crowdstrike", label: "CrowdStrike" },
                         { value: "databricks", label: "Databricks" },
+                        { value: "datadog", label: "Datadog" },
+                        { value: "dell", label: "Dell Technologies" },
+                        { value: "discord", label: "Discord" },
+                        { value: "docker", label: "Docker" },
+                        { value: "doordash", label: "DoorDash" },
+                        { value: "dropbox", label: "Dropbox" },
+                        { value: "elastic", label: "Elastic" },
+                        { value: "facebook", label: "Meta (Facebook)" },
+                        { value: "figma", label: "Figma" },
+                        { value: "github", label: "GitHub" },
+                        { value: "gitlab", label: "GitLab" },
+                        { value: "google", label: "Google" },
+                        { value: "hashicorp", label: "HashiCorp" },
+                        { value: "hpe", label: "HPE" },
+                        { value: "hubspot", label: "HubSpot" },
+                        { value: "ibm", label: "IBM" },
+                        { value: "instacart", label: "Instacart" },
+                        { value: "intel", label: "Intel" },
+                        { value: "linkedin", label: "LinkedIn" },
+                        { value: "lyft", label: "Lyft" },
+                        { value: "meta", label: "Meta" },
+                        { value: "microsoft", label: "Microsoft" },
+                        { value: "mongodb", label: "MongoDB" },
+                        { value: "netflix", label: "Netflix" },
+                        { value: "nvidia", label: "NVIDIA" },
+                        { value: "okta", label: "Okta" },
+                        { value: "oracle", label: "Oracle" },
                         { value: "palantir", label: "Palantir" },
+                        { value: "paypal", label: "PayPal" },
+                        { value: "pinterest", label: "Pinterest" },
+                        { value: "qualcomm", label: "Qualcomm" },
+                        { value: "reddit", label: "Reddit" },
+                        { value: "roblox", label: "Roblox" },
+                        { value: "salesforce", label: "Salesforce" },
+                        { value: "sap", label: "SAP" },
+                        { value: "servicenow", label: "ServiceNow" },
+                        { value: "shopify", label: "Shopify" },
+                        { value: "slack", label: "Slack" },
+                        { value: "snapchat", label: "Snap Inc" },
+                        { value: "snowflake", label: "Snowflake" },
+                        { value: "spotify", label: "Spotify" },
+                        { value: "square", label: "Block (Square)" },
+                        { value: "stripe", label: "Stripe" },
+                        { value: "tesla", label: "Tesla" },
+                        { value: "tiktok", label: "TikTok" },
+                        { value: "twilio", label: "Twilio" },
+                        { value: "twitter", label: "X (Twitter)" },
+                        { value: "uber", label: "Uber" },
+                        { value: "unity", label: "Unity" },
+                        { value: "vmware", label: "VMware" },
+                        { value: "workday", label: "Workday" },
+                        { value: "zoom", label: "Zoom" },
+                        
+                        // Financial Services
+                        { value: "jpmorgan", label: "JPMorgan Chase" },
+                        { value: "goldman-sachs", label: "Goldman Sachs" },
+                        { value: "morgan-stanley", label: "Morgan Stanley" },
+                        { value: "bank-of-america", label: "Bank of America" },
+                        { value: "wells-fargo", label: "Wells Fargo" },
+                        { value: "citigroup", label: "Citigroup" },
+                        { value: "american-express", label: "American Express" },
+                        { value: "visa", label: "Visa" },
+                        { value: "mastercard", label: "Mastercard" },
+                        { value: "fidelity", label: "Fidelity Investments" },
+                        { value: "blackrock", label: "BlackRock" },
+                        { value: "capital-one", label: "Capital One" },
+                        { value: "robinhood", label: "Robinhood" },
+                        { value: "plaid", label: "Plaid" },
+                        
+                        // Consulting & Professional Services
+                        { value: "mckinsey", label: "McKinsey & Company" },
+                        { value: "bain", label: "Bain & Company" },
+                        { value: "bcg", label: "Boston Consulting Group" },
+                        { value: "deloitte", label: "Deloitte" },
+                        { value: "pwc", label: "PwC" },
+                        { value: "ey", label: "EY" },
+                        { value: "kpmg", label: "KPMG" },
+                        { value: "consulting", label: "Consulting Firms" },
+                        
+                        // E-commerce & Retail
+                        { value: "walmart", label: "Walmart" },
+                        { value: "target", label: "Target" },
+                        { value: "costco", label: "Costco" },
+                        { value: "homedepot", label: "Home Depot" },
+                        { value: "wayfair", label: "Wayfair" },
+                        { value: "etsy", label: "Etsy" },
+                        { value: "ebay", label: "eBay" },
+                        
+                        // Healthcare & Biotech
+                        { value: "johnson-johnson", label: "Johnson & Johnson" },
+                        { value: "pfizer", label: "Pfizer" },
+                        { value: "moderna", label: "Moderna" },
+                        { value: "novartis", label: "Novartis" },
+                        { value: "roche", label: "Roche" },
+                        { value: "abbvie", label: "AbbVie" },
+                        { value: "unitedhealth", label: "UnitedHealth Group" },
+                        { value: "anthem", label: "Anthem" },
+                        { value: "teladoc", label: "Teladoc" },
+                        
+                        // Media & Entertainment
+                        { value: "disney", label: "Disney" },
+                        { value: "comcast", label: "Comcast" },
+                        { value: "warner-bros", label: "Warner Bros Discovery" },
+                        { value: "paramount", label: "Paramount" },
+                        { value: "sony", label: "Sony" },
+                        
+                        // Energy & Automotive
+                        { value: "exxon", label: "ExxonMobil" },
+                        { value: "chevron", label: "Chevron" },
+                        { value: "ford", label: "Ford" },
+                        { value: "gm", label: "General Motors" },
+                        { value: "toyota", label: "Toyota" },
+                        { value: "volkswagen", label: "Volkswagen" },
+                        { value: "bmw", label: "BMW" },
+                        { value: "mercedes", label: "Mercedes-Benz" },
+                        { value: "rivian", label: "Rivian" },
+                        { value: "lucid", label: "Lucid Motors" },
+                        
+                        // Aerospace & Defense
+                        { value: "boeing", label: "Boeing" },
+                        { value: "lockheed-martin", label: "Lockheed Martin" },
+                        { value: "raytheon", label: "Raytheon" },
+                        { value: "spacex", label: "SpaceX" },
+                        { value: "blue-origin", label: "Blue Origin" },
+                        
+                        // Startups & Categories
                         { value: "startups", label: "Early Stage Startups" },
-                        { value: "scale-ups", label: "Scale-ups" },
-                        { value: "consulting", label: "Consulting Firms" }
-                      ]}
+                        { value: "scale-ups", label: "Scale-ups (Series B+)" },
+                        { value: "unicorns", label: "Unicorn Startups" },
+                        { value: "yc-companies", label: "Y Combinator Companies" },
+                        { value: "remote-first", label: "Remote-First Companies" }
+                      ].sort((a, b) => a.label.localeCompare(b.label))}
                       selected={targetCompanies}
-                      onChange={setTargetCompanies}
-                      placeholder="Select target companies..."
+                      onChange={(values) => {
+                        if (values.length <= 3) {
+                          setTargetCompanies(values);
+                        } else {
+                          toast({
+                            title: "Selection Limit",
+                            description: "You can select maximum 3 target companies",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                      placeholder="Select up to 3 target companies..."
                     />
+                    {targetCompanies.length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {targetCompanies.length}/3 companies selected
+                      </p>
+                    )}
                   </div>
                 </>
               )}
