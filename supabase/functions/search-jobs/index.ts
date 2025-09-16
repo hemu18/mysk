@@ -65,6 +65,7 @@ serve(async (req) => {
         // Search for each target role
         for (const role of targetRoles.slice(0, 2)) { // Limit to 2 roles per company
           const query = `${role.replace('-', ' ')} ${company}`.trim();
+          let foundForRole = false;
 
           // Search across preferred locations (or currentLocation). If none, do a generic search (by country if derivable)
           const locs = searchLocations.length ? searchLocations.slice(0, 3) : [undefined as unknown as string];
@@ -77,11 +78,11 @@ serve(async (req) => {
               employment_types: 'FULLTIME,PARTTIME,CONTRACTOR',
             });
 
-            const countryCode = getCountryCodeFromLocation(loc || currentLocation);
-            if (countryCode) params.set('country', countryCode);
+            const countryParam = getCountryParamFromLocation(loc || currentLocation);
+            if (countryParam) params.set('country', countryParam);
             if (loc) params.set('location', loc);
 
-            console.log(`Searching JSearch for: ${query} ${loc ? `in ${loc}` : countryCode ? `(country=${countryCode})` : ''}`);
+            console.log(`Searching JSearch for: ${query} ${loc ? `in ${loc}` : countryParam ? `(country=${countryParam})` : ''}`);
 
             const response = await fetch(`${jsearchUrl}?${params}`, {
               method: 'GET',
@@ -156,10 +157,76 @@ serve(async (req) => {
                   return mapped;
                 });
 
-              matchingJobs.push(...mappedJobs);
+              if (mappedJobs.length > 0) {
+                matchingJobs.push(...mappedJobs);
+                foundForRole = true;
+              }
+            }
+          }
+          // Fallback if nothing found for this role in specified locations
+          if (!foundForRole) {
+            try {
+              const jsearchUrl = 'https://jsearch.p.rapidapi.com/search';
+              const params = new URLSearchParams({
+                query: `${role.replace('-', ' ')} ${company}`.trim(),
+                page: '1',
+                num_pages: '1',
+                employment_types: 'FULLTIME,PARTTIME,CONTRACTOR',
+              });
+              const countryParam = getCountryParamFromLocation((searchLocations[0] || currentLocation));
+              if (countryParam) params.set('country', countryParam);
+              const resp = await fetch(`${jsearchUrl}?${params}`, {
+                method: 'GET',
+                headers: { 'X-RapidAPI-Key': rapidApiKey, 'X-RapidAPI-Host': 'jsearch.p.rapidapi.com' },
+              });
+              if (resp.ok) {
+                const data2 = await resp.json();
+                const byCompany2 = (data2.data || []).filter((job: any) => {
+                  const jobCompany = (job.employer_name || '').toLowerCase();
+                  return jobCompany.includes(company.toLowerCase()) || company.toLowerCase().includes(jobCompany);
+                });
+                const inCountry = byCompany2.filter((job: any) => {
+                  const isRemote = job.job_is_remote === true || /remote/.test(`${job.job_title || ''} ${job.job_description || ''}`.toLowerCase());
+                  if (isRemote) return true;
+                  const country = (job.job_country || '').toLowerCase();
+                  const cpl = (countryParam || '').toLowerCase();
+                  return cpl ? country.includes(cpl) : true;
+                });
+                const mappedFallback = inCountry.slice(0, 5).map((job: any) => {
+                  const applyUrl = job.job_apply_link || job.job_google_link || '#';
+                  let sourceHost = 'jsearch';
+                  try { const u = new URL(applyUrl); sourceHost = u.hostname.replace(/^www\./, '') || sourceHost; } catch {}
+                  const locText = job.job_city && job.job_state ? `${job.job_city}, ${job.job_state}` : (job.job_country || currentLocation || 'Remote');
+                  const mapped: any = {
+                    id: `jsearch-${company}-${job.job_id || Math.random()}`,
+                    title: job.job_title || role,
+                    company: job.employer_name || company,
+                    location: locText,
+                    type: (job.job_employment_type || '').toString().toLowerCase() || 'full-time',
+                    experience_level: experienceLevel,
+                    salary_range: job.job_min_salary && job.job_max_salary ? `$${Math.round(job.job_min_salary/1000)}K - $${Math.round(job.job_max_salary/1000)}K` : 'Competitive salary',
+                    required_skills: extractSkillsFromText(job.job_description || '').slice(0, 5),
+                    preferred_skills: extractSkillsFromText((job.job_highlights?.Responsibilities || []).join(' ') || '').slice(0, 5),
+                    description: job.job_description || `${job.job_title} at ${job.employer_name}`,
+                    posted_date: job.job_posted_at_datetime_utc ? new Date(job.job_posted_at_datetime_utc).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+                    match_score: 0,
+                    source: sourceHost,
+                    apply_url: applyUrl
+                  };
+                  mapped.match_score = calculateMatchScore(mapped, userSkills, targetRoles, currentLocation, preferredLocations);
+                  return mapped;
+                });
+                if (mappedFallback.length > 0) {
+                  matchingJobs.push(...mappedFallback);
+                  foundForRole = true;
+                }
+              }
+            } catch (e) {
+              console.error('Fallback search error:', e);
             }
           }
         }
+        
       } catch (error) {
         console.error(`Error searching for ${company}:`, error);
       }
@@ -220,15 +287,15 @@ function extractSkillsFromText(text: string): string[] {
   );
 }
 
-// Helper: derive country code from a location string
-function getCountryCodeFromLocation(location?: string): string | undefined {
+// Helper: derive country name parameter from a location string (as expected by JSearch)
+function getCountryParamFromLocation(location?: string): string | undefined {
   if (!location) return undefined;
   const l = location.toLowerCase();
-  if (l.includes('india') || /\bin\b/.test(l)) return 'in';
-  if (l.includes('united states') || l.includes('usa') || /\bus\b/.test(l)) return 'us';
-  if (l.includes('united kingdom') || l.includes('uk') || l.includes('england')) return 'gb';
-  if (l.includes('canada')) return 'ca';
-  if (l.includes('australia')) return 'au';
+  if (l.includes('india') || /\bin\b/.test(l)) return 'India';
+  if (l.includes('united states') || l.includes('usa') || /\bus\b/.test(l)) return 'United States';
+  if (l.includes('united kingdom') || l.includes('uk') || l.includes('england')) return 'United Kingdom';
+  if (l.includes('canada')) return 'Canada';
+  if (l.includes('australia')) return 'Australia';
   return undefined;
 }
 

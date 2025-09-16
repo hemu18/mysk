@@ -211,8 +211,14 @@ export class JobMatchingService {
       }
 
       if (data?.success && data?.results) {
-        console.log('Real-time job search results:', data.results);
-        return data.results;
+        const totalFound = (data.results as any[]).reduce((sum, c: any) => sum + (c.total_openings || 0) + ((c.matching_roles?.length) || 0), 0);
+        console.log('Real-time job search results:', data.results, 'totalFound:', totalFound);
+        if (totalFound > 0) {
+          return data.results;
+        } else {
+          console.warn('Real-time search returned no openings. Falling back to mock data.');
+          return await JobMatchingService.getMockResults(targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations);
+        }
       } else {
         console.warn('No results from real-time search, falling back to mock data');
         return await JobMatchingService.getMockResults(targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations);
