@@ -95,6 +95,13 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
     loadProfileData();
   }, []);
 
+  // Effect to load job matches when profile and skills are available
+  useEffect(() => {
+    if (profile?.target_companies && profile.target_companies.length > 0 && skills.length > 0) {
+      loadJobMatches();
+    }
+  }, [profile?.target_companies, skills.length]);
+
   const loadProfileData = async () => {
     try {
       setIsLoading(true);
@@ -206,12 +213,6 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
           },
           sourceLinks: generateTargetedLinks()
         });
-      }
-
-      // Load job matches if target companies are selected
-      if (profileData?.target_companies && profileData.target_companies.length > 0) {
-        // Delay job matching until skills are loaded
-        setTimeout(() => loadJobMatches(), 500);
       }
 
     } catch (error) {
@@ -380,6 +381,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
 
   const loadJobMatches = async () => {
     if (!profile?.target_companies || profile.target_companies.length === 0) {
+      console.log('No target companies found:', profile?.target_companies);
       setCompanyJobsResults([]);
       setJobInsights(null);
       return;
@@ -387,6 +389,10 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
 
     try {
       setIsLoadingJobs(true);
+      console.log('Loading job matches for companies:', profile.target_companies);
+      console.log('User skills:', skills.map(skill => skill.skill_name));
+      console.log('Target roles:', profile.target_roles);
+      
       const userSkills = skills.map(skill => skill.skill_name);
       const targetRoles = profile.target_roles || [];
       
@@ -397,9 +403,11 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
         profile.experience_level
       );
       
+      console.log('Job results:', jobResults);
       setCompanyJobsResults(jobResults);
       
       const insights = await JobMatchingService.getJobInsights(jobResults);
+      console.log('Job insights:', insights);
       setJobInsights(insights);
       
     } catch (error) {
@@ -660,9 +668,15 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                 <div className="absolute top-1 right-1 w-2 h-2 bg-gradient-to-r from-amber-400 to-orange-400 rounded-full animate-pulse"></div>
               </TabsTrigger>
               {profile?.target_companies && profile.target_companies.length > 0 && (
-                <TabsTrigger value="opportunities">
-                  <Building2 className="h-4 w-4 mr-1" />
-                  Company Opportunities
+                <TabsTrigger 
+                  value="opportunities"
+                  className="relative overflow-hidden bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border border-emerald-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-100 data-[state=active]:to-teal-100 data-[state=active]:text-emerald-900 data-[state=active]:border-emerald-300 dark:from-emerald-950 dark:to-teal-950 dark:border-emerald-800 dark:data-[state=active]:from-emerald-900 dark:data-[state=active]:to-teal-900"
+                >
+                  <span className="relative z-10 flex items-center gap-1">
+                    <Building2 className="h-4 w-4" />
+                    Company Opportunities
+                  </span>
+                  <div className="absolute top-1 right-1 w-2 h-2 bg-gradient-to-r from-emerald-400 to-teal-400 rounded-full animate-pulse"></div>
                 </TabsTrigger>
               )}
               <TabsTrigger 
@@ -940,6 +954,33 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
             </TabsContent>
 
             <TabsContent value="opportunities" className="space-y-6">
+              <div className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950 dark:to-teal-950 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-gradient-to-r from-emerald-400 to-teal-400 rounded-lg">
+                    <Building2 className="h-5 w-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-emerald-900 dark:text-emerald-100">Premium Job Matching</h3>
+                    <p className="text-sm text-emerald-700 dark:text-emerald-300">Real-time opportunities at your target companies with skills analysis</p>
+                  </div>
+                  <Button
+                    onClick={loadJobMatches}
+                    disabled={isLoadingJobs}
+                    className="ml-auto bg-emerald-600 hover:bg-emerald-700"
+                    size="sm"
+                  >
+                    {isLoadingJobs ? (
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-1" />
+                        Find Jobs
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+              
               {isLoadingJobs ? (
                 <Card>
                   <CardContent className="p-6">
@@ -949,15 +990,22 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                     </div>
                   </CardContent>
                 </Card>
-              ) : companyJobsResults.length === 0 ? (
+              ) : companyJobsResults.length === 0 && !isLoadingJobs ? (
                 <Card>
                   <CardContent className="p-6">
                     <div className="text-center py-8">
                       <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                      <h3 className="text-lg font-semibold mb-2">No Target Companies Selected</h3>
+                      <h3 className="text-lg font-semibold mb-2">Loading Job Opportunities</h3>
                       <p className="text-muted-foreground mb-4">
-                        Add target companies to your profile to see relevant job opportunities and skill requirements.
+                        Click "Find Jobs" to search for opportunities at your target companies: {profile?.target_companies?.join(", ")}.
                       </p>
+                      <Button
+                        onClick={loadJobMatches}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <Building2 className="h-4 w-4 mr-2" />
+                        Find Job Opportunities
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>
