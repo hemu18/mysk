@@ -509,9 +509,14 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                       ]}
                       selected={targetRoles}
                       onChange={(values) => {
-                        if (values.length <= 3) {
+                        // Always allow unselection (when reducing count)
+                        if (values.length <= targetRoles.length) {
+                          setTargetRoles(values);
+                        } else if (values.length <= 3) {
+                          // Allow selection up to 3
                           setTargetRoles(values);
                         } else {
+                          // Block selection beyond 3
                           toast({
                             title: "Selection Limit",
                             description: "You can select maximum 3 target roles",
@@ -683,9 +688,14 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                       ].sort((a, b) => a.label.localeCompare(b.label))}
                       selected={targetCompanies}
                       onChange={(values) => {
-                        if (values.length <= 3) {
+                        // Always allow unselection (when reducing count)
+                        if (values.length <= targetCompanies.length) {
+                          setTargetCompanies(values);
+                        } else if (values.length <= 3) {
+                          // Allow selection up to 3
                           setTargetCompanies(values);
                         } else {
+                          // Block selection beyond 3
                           toast({
                             title: "Selection Limit",
                             description: "You can select maximum 3 target companies",
