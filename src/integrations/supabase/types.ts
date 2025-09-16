@@ -152,7 +152,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      generate_market_insights: {
+        Args: { profile_data: Json; skills_data: Json[] }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
