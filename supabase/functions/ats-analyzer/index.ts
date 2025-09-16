@@ -41,47 +41,102 @@ serve(async (req) => {
     }
 
     // Get request body
-    const { jobTitle, jobDescription, companyName } = await req.json();
+    const { jobTitle, jobDescription, companyName, resumeText } = await req.json();
 
     if (!jobTitle || !jobDescription) {
       throw new Error('Job title and description are required');
     }
 
-    // Fetch user profile and skills
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('user_id', user.user.id)
-      .single();
+    // If resumeText not provided, fetch user profile and skills
+    let userProfile: any = null;
 
-    if (profileError || !profile) {
-      throw new Error('User profile not found');
+    if (!resumeText) {
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('user_id', user.user.id)
+        .maybeSingle();
+
+      if (profileError) {
+        throw new Error('Failed to fetch user profile');
+      }
+
+      const { data: skills, error: skillsError } = await supabase
+        .from('skills')
+        .select('*')
+        .eq('profile_id', profile?.id);
+
+      if (skillsError) {
+        throw new Error('Failed to fetch user skills');
+      }
+
+      userProfile = profile ? {
+        name: profile.name,
+        currentRole: profile.current_role,
+        targetRole: profile.target_role,
+        experienceLevel: profile.experience_level,
+        industry: profile.industry,
+        bio: profile.bio,
+        careerGoals: profile.career_goals,
+        skills: skills?.map(s => ({ name: s.skill_name, level: s.skill_level })) || [],
+        currentLocation: profile.current_location,
+        preferredLocations: profile.preferred_locations
+      } : null;
     }
 
-    const { data: skills, error: skillsError } = await supabase
-      .from('skills')
-      .select('*')
-      .eq('profile_id', profile.id);
+    const analysisPrompt = resumeText && resumeText.trim().length > 0 ? `
+As an expert ATS (Applicant Tracking System) analyzer and career consultant, perform a comprehensive analysis comparing this RESUME TEXT against the provided job description.
 
-    if (skillsError) {
-      throw new Error('Failed to fetch user skills');
-    }
+RESUME TEXT:
+${resumeText}
 
-    // Prepare the analysis prompt
-    const userProfile = {
-      name: profile.name,
-      currentRole: profile.current_role,
-      targetRole: profile.target_role,
-      experienceLevel: profile.experience_level,
-      industry: profile.industry,
-      bio: profile.bio,
-      careerGoals: profile.career_goals,
-      skills: skills?.map(s => ({ name: s.skill_name, level: s.skill_level })) || [],
-      currentLocation: profile.current_location,
-      preferredLocations: profile.preferred_locations
-    };
+JOB DETAILS:
+Company: ${companyName || 'Company'}
+Job Title: ${jobTitle}
+Job Description: ${jobDescription}
 
-    const analysisPrompt = `
+Please provide a detailed ATS analysis in the following JSON format:
+
+{
+  "overallScore": number (0-100),
+  "matchingSkills": ["skill1", "skill2"],
+  "missingSkills": ["skill1", "skill2"],
+  "partiallyMatchingSkills": ["skill1", "skill2"],
+  "experienceMatch": {
+    "score": number (0-100),
+    "feedback": "detailed feedback about experience alignment"
+  },
+  "educationMatch": {
+    "score": number (0-100),
+    "feedback": "detailed feedback about education alignment"
+  },
+  "keywordMatch": {
+    "score": number (0-100),
+    "matchedKeywords": ["keyword1", "keyword2"],
+    "missingKeywords": ["keyword1", "keyword2"]
+  },
+  "recommendations": {
+    "immediate": ["actionable recommendation 1", "actionable recommendation 2"],
+    "longTerm": ["long-term strategy 1", "long-term strategy 2"]
+  },
+  "atsOptimization": {
+    "score": number (0-100),
+    "suggestions": ["ATS optimization tip 1", "ATS optimization tip 2"]
+  },
+  "summary": "A comprehensive 2-3 sentence summary of the analysis"
+}
+
+Focus on:
+1. Technical skills alignment with job requirements
+2. Experience level and years of experience match
+3. Industry relevance and domain expertise
+4. Keyword density and ATS compatibility
+5. Geographic location considerations
+6. Specific actionable recommendations for improvement
+7. ATS-friendly formatting and keyword optimization tips
+
+Be honest in your assessment but constructive in your recommendations.
+` : `
 As an expert ATS (Applicant Tracking System) analyzer and career consultant, perform a comprehensive analysis comparing this user's profile against the provided job description.
 
 USER PROFILE:
@@ -165,7 +220,7 @@ Be honest in your assessment but constructive in your recommendations.
 
     if (!response.ok) {
       console.error('OpenAI API error:', openAIData);
-      const analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription);
+      const analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription, resumeText);
       console.log('Returning fallback analysis due to OpenAI error');
       return new Response(JSON.stringify({
         success: true,
@@ -179,7 +234,7 @@ Be honest in your assessment but constructive in your recommendations.
 
     if (!openAIData.choices || !openAIData.choices[0] || !openAIData.choices[0].message) {
       console.error('Invalid OpenAI response structure:', openAIData);
-      const analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription);
+      const analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription, resumeText);
       return new Response(JSON.stringify({ success: true, analysis: analysisResult, fallback: true, reason: 'Invalid OpenAI response structure' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
@@ -199,7 +254,7 @@ Be honest in your assessment but constructive in your recommendations.
       
       // Fallback analysis
       console.log('Using fallback analysis');
-      analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription);
+      analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription, resumeText);
     }
 
     console.log('Analysis completed successfully');
@@ -229,61 +284,74 @@ Be honest in your assessment but constructive in your recommendations.
   }
 });
 
-function buildFallbackAnalysis(userProfile: any, jobTitle: string, jobDescription: string) {
-  const userSkills = userProfile.skills?.map((s: any) => s.name.toLowerCase()) || [];
+function buildFallbackAnalysis(userProfile: any | null, jobTitle: string, jobDescription: string, resumeText?: string) {
   const jobDescLower = jobDescription.toLowerCase();
-  
-  // Simple keyword matching
-  const commonTechSkills = ['javascript', 'python', 'java', 'react', 'node.js', 'sql', 'aws', 'docker', 'kubernetes'];
-  const foundSkills = userSkills.filter(skill => jobDescLower.includes(skill));
-  const jobSkills = commonTechSkills.filter(skill => jobDescLower.includes(skill));
-  const missingSkills = jobSkills.filter(skill => !userSkills.includes(skill));
-  
+  const commonTechSkills = [
+    'javascript','python','java','react','node','sql','aws','docker','kubernetes','typescript','graphql','go','ruby','c#','azure','gcp','redis','postgres','mongodb','nlp','ml','ai','html','css','tailwind','next.js','react native'
+  ];
+  const softSkills = ['communication','leadership','teamwork','problem solving','agile','scrum','stakeholder','mentoring','presentation'];
+
+  const extractSkillsFromText = (text: string) => {
+    const lower = text.toLowerCase();
+    const hits = new Set<string>();
+    [...commonTechSkills, ...softSkills].forEach((s) => {
+      if (lower.includes(s)) hits.add(s);
+    });
+    return Array.from(hits);
+  };
+
+  const candidateSkills = resumeText && resumeText.trim().length > 0
+    ? extractSkillsFromText(resumeText)
+    : (userProfile?.skills?.map((s: any) => String(s.name).toLowerCase()) || []);
+
+  const jobSkills = [...new Set([...commonTechSkills, ...softSkills].filter((s) => jobDescLower.includes(s)))];
+  const foundSkills = jobSkills.filter((s) => candidateSkills.includes(s));
+  const missingSkills = jobSkills.filter((s) => !candidateSkills.includes(s));
+
   const matchPercentage = jobSkills.length > 0 ? Math.round((foundSkills.length / jobSkills.length) * 100) : 70;
-  
+
+  const experienceLevel = userProfile?.experienceLevel || 'mid';
+
   return {
     overallScore: Math.min(matchPercentage + 10, 95),
-    matchingSkills: foundSkills.slice(0, 8),
-    missingSkills: missingSkills.slice(0, 6),
-    partiallyMatchingSkills: userSkills.filter(skill => 
-      !foundSkills.includes(skill) && 
-      jobDescLower.includes(skill.substring(0, 4))
-    ).slice(0, 4),
+    matchingSkills: foundSkills.slice(0, 12),
+    missingSkills: missingSkills.slice(0, 10),
+    partiallyMatchingSkills: candidateSkills.filter(skill =>
+      !foundSkills.includes(skill) && jobDescLower.includes(skill.substring(0, Math.min(4, skill.length)))
+    ).slice(0, 6),
     experienceMatch: {
-      score: userProfile.experienceLevel === 'senior' ? 85 : 
-             userProfile.experienceLevel === 'mid' ? 75 : 65,
-      feedback: `Your ${userProfile.experienceLevel} level experience aligns well with the requirements for ${jobTitle}.`
+      score: experienceLevel === 'senior' ? 85 : experienceLevel === 'mid' ? 75 : experienceLevel === 'executive' ? 90 : 65,
+      feedback: `Based on available information${resumeText ? ' in your resume' : ''}, your experience appears ${matchPercentage >= 70 ? 'well' : 'partially'} aligned with ${jobTitle}.`
     },
     educationMatch: {
       score: 80,
-      feedback: "Your educational background appears to meet the general requirements for this role."
+      feedback: 'Your educational background appears to meet the general requirements for this role.'
     },
     keywordMatch: {
       score: matchPercentage,
       matchedKeywords: foundSkills.slice(0, 10),
-      missingKeywords: missingSkills.slice(0, 8)
+      missingKeywords: missingSkills.slice(0, 10)
     },
     recommendations: {
       immediate: [
-        "Update your resume to include more keywords from the job description",
-        "Highlight specific achievements that demonstrate the required skills",
-        "Optimize your profile summary to match the job requirements"
+        'Tailor the resume headline to mirror the job title and top keywords',
+        'Add quantified achievements highlighting required skills',
+        'Mirror wording for 4-6 critical keywords from the JD in your resume summary and experience bullets'
       ],
       longTerm: [
-        "Consider developing the missing technical skills through online courses",
-        "Gain experience in the specific technologies mentioned in the job description",
-        "Build a portfolio showcasing relevant projects"
+        'Develop missing technical skills through focused projects/courses',
+        'Build portfolio examples demonstrating the required technologies',
+        'Collect metrics and impact statements for recent roles'
       ]
     },
     atsOptimization: {
-      score: 75,
+      score: Math.min(75, Math.max(55, matchPercentage)),
       suggestions: [
-        "Use bullet points to improve readability",
-        "Include more industry-specific keywords",
-        "Ensure consistent formatting throughout your resume",
-        "Add quantifiable achievements and metrics"
+        'Use simple section headings (Experience, Education, Skills)',
+        'Avoid tables, text boxes, and images; use plain text',
+        'Include acronyms and full forms (e.g., AWS – Amazon Web Services)'
       ]
     },
-    summary: `Your profile shows a ${matchPercentage}% match with this ${jobTitle} position. Focus on incorporating the missing keywords and highlighting your relevant experience to improve your ATS compatibility.`
+    summary: `Estimated ${matchPercentage}% match for the ${jobTitle} role. Focus on incorporating missing keywords and aligning your bullets to JD requirements to improve ATS compatibility.`
   };
 }

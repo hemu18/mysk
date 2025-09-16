@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from './ui/use-toast';
 import { Loader2, CheckCircle, XCircle, AlertTriangle, TrendingUp } from 'lucide-react';
+import mammoth from 'mammoth/mammoth.browser';
 
 interface ATSAnalysisResult {
   overallScore: number;
@@ -45,16 +46,54 @@ export const ATSAnalyzer: React.FC = () => {
   const [jobTitle, setJobTitle] = useState('');
   const [jobDescription, setJobDescription] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const [resumeText, setResumeText] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<ATSAnalysisResult | null>(null);
   const { toast } = useToast();
 
-  const handleAnalyze = async () => {
-    if (!jobTitle.trim() || !jobDescription.trim()) {
+  const handleResumeFile = async (file: File) => {
+    try {
+      if (file.name.toLowerCase().endsWith('.docx')) {
+        const arrayBuffer = await file.arrayBuffer();
+        const { value } = await mammoth.extractRawText({ arrayBuffer });
+        setResumeText(value || '');
+        toast({ title: 'Resume imported', description: 'Extracted text from DOCX successfully.' });
+        return;
+      }
+
+      if (file.name.toLowerCase().endsWith('.txt')) {
+        const text = await file.text();
+        setResumeText(text);
+        toast({ title: 'Resume imported', description: 'Text file loaded successfully.' });
+        return;
+      }
+
+      if (file.name.toLowerCase().endsWith('.pdf')) {
+        toast({
+          title: 'PDF not supported yet',
+          description: 'Please paste your resume text below or upload a .docx/.txt file.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
       toast({
-        title: "Missing Information",
-        description: "Please provide both job title and job description.",
-        variant: "destructive",
+        title: 'Unsupported file type',
+        description: 'Please upload a .docx, .txt, or paste the resume text.',
+        variant: 'destructive',
+      });
+    } catch (e) {
+      console.error('Failed to read resume file', e);
+      toast({ title: 'Import failed', description: 'Could not read resume file.', variant: 'destructive' });
+    }
+  };
+
+  const handleAnalyze = async () => {
+    if (!jobTitle.trim() || !jobDescription.trim() || !resumeText.trim()) {
+      toast({
+        title: 'Missing Information',
+        description: 'Please provide job title, job description, and resume.',
+        variant: 'destructive',
       });
       return;
     }
@@ -65,23 +104,24 @@ export const ATSAnalyzer: React.FC = () => {
         body: {
           jobTitle,
           jobDescription,
-          companyName: companyName || 'Company'
-        }
+          companyName: companyName || 'Company',
+          resumeText: resumeText,
+        },
       });
 
       if (error) throw error;
 
       setAnalysisResult(data.analysis);
       toast({
-        title: "Analysis Complete",
-        description: "Your ATS analysis has been generated successfully.",
+        title: 'Analysis Complete',
+        description: 'Your ATS analysis has been generated successfully.',
       });
     } catch (error) {
       console.error('Error analyzing profile:', error);
       toast({
-        title: "Analysis Failed",
-        description: "Failed to analyze your profile. Please try again.",
-        variant: "destructive",
+        title: 'Analysis Failed',
+        description: 'Failed to analyze your profile. Please try again.',
+        variant: 'destructive',
       });
     } finally {
       setIsAnalyzing(false);

@@ -331,10 +331,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
         body: {
           jobTitle: job.title,
           jobDescription: job.description,
-          companyName: job.company
-        },
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
+          companyName: job.company,
         },
       });
 
