@@ -165,12 +165,22 @@ Be honest in your assessment but constructive in your recommendations.
 
     if (!response.ok) {
       console.error('OpenAI API error:', openAIData);
-      throw new Error(`OpenAI API error: ${openAIData.error?.message || 'Unknown error'}`);
+      const analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription);
+      console.log('Returning fallback analysis due to OpenAI error');
+      return new Response(JSON.stringify({
+        success: true,
+        analysis: analysisResult,
+        fallback: true,
+        reason: openAIData.error?.message || 'OpenAI request failed'
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     if (!openAIData.choices || !openAIData.choices[0] || !openAIData.choices[0].message) {
       console.error('Invalid OpenAI response structure:', openAIData);
-      throw new Error('Invalid response structure from OpenAI');
+      const analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription);
+      return new Response(JSON.stringify({ success: true, analysis: analysisResult, fallback: true, reason: 'Invalid OpenAI response structure' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     let analysisResult;
