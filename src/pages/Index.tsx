@@ -8,7 +8,7 @@ import { EnhancedSkillsDashboard } from "@/components/EnhancedSkillsDashboard";
 import { AuthWrapper } from "@/components/AuthWrapper";
 import { ArrowRight, Brain, Target, TrendingUp, Users, BookOpen, Award, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/components/ui/use-toast";
+import { useToast } from "@/hooks/use-toast";
 import heroImage from "@/assets/hero-learning.jpg";
 
 const Index = () => {
