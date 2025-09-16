@@ -6,42 +6,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-interface JobOpening {
-  id: string;
-  title: string;
-  company: string;
-  location: string;
-  type: string;
-  experience_level: string;
-  salary_range?: string;
-  required_skills: string[];
-  preferred_skills: string[];
-  description: string;
-  posted_date: string;
-  match_score: number;
-  source: string;
-  apply_url: string;
-}
-
-interface CompanyJobsResult {
-  company: string;
-  total_openings: number;
-  matching_roles: JobOpening[];
-  skills_gap: {
-    missing_skills: string[];
-    skills_to_improve: string[];
-  };
-}
-
-interface SearchJobsRequest {
-  targetCompanies: string[];
-  targetRoles: string[];
-  userSkills: string[];
-  experienceLevel: string;
-  currentLocation?: string;
-  preferredLocations?: string[];
-}
-
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -49,14 +13,29 @@ serve(async (req) => {
   }
 
   try {
-    const { targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations } = await req.json() as SearchJobsRequest;
-
-    console.log('Job search request:', { targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations });
-
-    // Read JSearch/RapidAPI credentials (for real listings)
-    const RAPIDAPI_KEY = Deno.env.get('RAPIDAPI_KEY');
+    console.log('Search-jobs function called');
     
-    if (!RAPIDAPI_KEY) {
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+    );
+
+    const authHeader = req.headers.get('Authorization')!;
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user } } = await supabaseClient.auth.getUser(token);
+
+    if (!user) {
+      throw new Error('Unauthorized');
+    }
+
+    const { targetCompanies, targetRoles, userSkills, experienceLevel, currentLocation, preferredLocations } = await req.json();
+
+    console.log('Job search request:', { targetCompanies, targetRoles, experienceLevel, currentLocation });
+
+    // Check if JSearch/RapidAPI is configured
+    const rapidApiKey = Deno.env.get('RAPIDAPI_KEY');
+    
+    if (!rapidApiKey) {
       console.log('RapidAPI key not configured, returning empty results');
       return new Response(JSON.stringify({
         success: true,
@@ -66,68 +45,104 @@ serve(async (req) => {
       });
     }
 
-    const country = getCountryForJSearch(currentLocation, preferredLocations);
-    const results: CompanyJobsResult[] = [];
-
+    const results = [];
+    
     // Search each target company
     for (const company of targetCompanies) {
       console.log(`Searching jobs for ${company} using JSearch...`);
-
-      let allJobs: JobOpening[] = [];
+      
+      const matchingJobs = [];
+      
       try {
-        allJobs = await fetchJSearchJobs({
-          company,
-          targetRoles,
-          country,
-          currentLocation,
-          preferredLocations,
-          rapidApiKey: RAPIDAPI_KEY,
-        });
-      } catch (e) {
-        console.error('JSearch fetch failed for', company, e);
-        allJobs = [];
-      }
-      
-      // Calculate match scores and filter
-      const jobsWithScores = allJobs.map(job => ({
-        ...job,
-        match_score: calculateMatchScore(job, userSkills, targetRoles, currentLocation, preferredLocations)
-      })).filter(job => job.match_score >= 30);
-      
-      // Sort by location preference first, then match score
-      jobsWithScores.sort((a, b) => {
-        const aLocationMatch = getLocationMatchScore(a.location, currentLocation, preferredLocations);
-        const bLocationMatch = getLocationMatchScore(b.location, currentLocation, preferredLocations);
-        
-        if (aLocationMatch !== bLocationMatch) {
-          return bLocationMatch - aLocationMatch; // Higher location match first
+        // Search for each target role
+        for (const role of targetRoles.slice(0, 2)) { // Limit to 2 roles per company
+          const query = `${role.replace('-', ' ')} ${company}`.trim();
+          const country = currentLocation?.toLowerCase().includes('india') ? 'India' : 'United States';
+          
+          const jsearchUrl = 'https://jsearch.p.rapidapi.com/search';
+          const params = new URLSearchParams({
+            query: query,
+            page: '1',
+            num_pages: '1',
+            country: country,
+            employment_types: 'FULLTIME,PARTTIME,CONTRACTOR',
+          });
+
+          console.log(`Searching JSearch for: ${query} in ${country}`);
+          
+          const response = await fetch(`${jsearchUrl}?${params}`, {
+            method: 'GET',
+            headers: {
+              'X-RapidAPI-Key': rapidApiKey,
+              'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
+            },
+          });
+          
+          if (!response.ok) {
+            console.error(`JSearch API error: ${response.status} ${response.statusText}`);
+            continue;
+          }
+
+          const data = await response.json();
+          console.log(`JSearch response for ${query}: ${data.data?.length || 0} jobs found`);
+
+          if (data.status === 'OK' && data.data && data.data.length > 0) {
+            const filteredJobs = data.data
+              .filter((job: any) => {
+                const jobCompany = (job.employer_name || '').toLowerCase();
+                return jobCompany.includes(company.toLowerCase()) || company.toLowerCase().includes(jobCompany);
+              })
+              .slice(0, 5) // Limit to 5 jobs per role
+              .map((job: any) => ({
+                id: `jsearch-${company}-${job.job_id || Math.random()}`,
+                title: job.job_title || role,
+                company: job.employer_name || company,
+                location: job.job_city && job.job_state ? `${job.job_city}, ${job.job_state}` : (currentLocation || 'Remote'),
+                type: job.job_employment_type?.toLowerCase() || 'full-time',
+                experience_level: experienceLevel,
+                salary_range: job.job_min_salary && job.job_max_salary 
+                  ? `$${Math.round(job.job_min_salary/1000)}K - $${Math.round(job.job_max_salary/1000)}K`
+                  : 'Competitive salary',
+                required_skills: extractSkillsFromText(job.job_description || '').slice(0, 5),
+                preferred_skills: extractSkillsFromText(job.job_highlights?.Responsibilities?.join(' ') || '').slice(0, 5),
+                description: job.job_description || `${job.job_title} at ${job.employer_name}`,
+                posted_date: job.job_posted_at_datetime_utc ? new Date(job.job_posted_at_datetime_utc).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+                match_score: calculateMatchScore(job, targetRoles, company),
+                source: new URL(job.job_apply_link || '').hostname.replace(/^www\./, '') || 'jsearch',
+                apply_url: job.job_apply_link || job.job_google_link || '#'
+              }));
+
+            matchingJobs.push(...filteredJobs);
+          }
         }
-        
-        return b.match_score - a.match_score; // Then by match score
-      });
-      
+      } catch (error) {
+        console.error(`Error searching for ${company}:`, error);
+      }
+
       // Calculate skills gap
-      const requiredSkills = [...new Set(jobsWithScores.flatMap(job => job.required_skills))];
-      const preferredSkills = [...new Set(jobsWithScores.flatMap(job => job.preferred_skills))];
+      const allRequiredSkills = [...new Set(matchingJobs.flatMap(job => job.required_skills))];
+      const allPreferredSkills = [...new Set(matchingJobs.flatMap(job => job.preferred_skills))];
       
-      const userSkillsLower = userSkills.map(s => s.toLowerCase());
-      const missingSkills = requiredSkills.filter(skill => 
+      const userSkillsLower = userSkills.map((s: string) => s.toLowerCase());
+      const missingSkills = allRequiredSkills.filter(skill => 
         !userSkillsLower.includes(skill.toLowerCase())
       );
-      const skillsToImprove = preferredSkills.filter(skill => 
+      const skillsToImprove = allPreferredSkills.filter(skill => 
         !userSkillsLower.includes(skill.toLowerCase())
       );
-      
+
       results.push({
         company,
-        total_openings: allJobs.length,
-        matching_roles: jobsWithScores,
+        total_openings: matchingJobs.length,
+        matching_roles: matchingJobs.sort((a, b) => b.match_score - a.match_score),
         skills_gap: {
           missing_skills: missingSkills.slice(0, 5),
           skills_to_improve: skillsToImprove.slice(0, 5)
         }
       });
     }
+
+    console.log(`Final results: ${results.reduce((sum, r) => sum + r.matching_roles.length, 0)} jobs across ${results.length} companies`);
 
     return new Response(JSON.stringify({ success: true, results }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -145,152 +160,13 @@ serve(async (req) => {
   }
 });
 
-// Real jobs via JSearch API (accurate listings with exact source URLs)
-function getCountryForJSearch(currentLocation?: string, preferredLocations?: string[]): string {
-  const text = `${currentLocation || ''} ${(preferredLocations || []).join(' ')}`.toLowerCase();
-  if (/(india|bangalore|bengaluru|chennai|hyderabad|mumbai|pune|gurugram|delhi|noida)/.test(text)) return 'India';
-  if (/(united kingdom|london|uk|england|scotland|wales|northern ireland)/.test(text)) return 'United Kingdom';
-  if (/(australia|sydney|melbourne|au)/.test(text)) return 'Australia';
-  if (/(canada|toronto|vancouver|ca)/.test(text)) return 'Canada';
-  if (/(netherlands|amsterdam|nl)/.test(text)) return 'Netherlands';
-  if (/(france|paris|fr)/.test(text)) return 'France';
-  if (/(germany|berlin|de)/.test(text)) return 'Germany';
-  return 'United States';
-}
-
-interface FetchJSearchParams {
-  company: string;
-  targetRoles: string[];
-  country: string;
-  currentLocation?: string;
-  preferredLocations?: string[];
-  rapidApiKey: string;
-}
-
-async function fetchJSearchJobs({ company, targetRoles, country, currentLocation, preferredLocations, rapidApiKey }: FetchJSearchParams): Promise<JobOpening[]> {
-  const allJobs: JobOpening[] = [];
-  
-  // Search for each target role
-  for (const role of targetRoles.slice(0, 3)) { // Limit to 3 roles to avoid API limits
-    try {
-      // Build search query
-      let query = `${role} ${company}`.trim();
-      
-      // JSearch API endpoint
-      const jsearchUrl = 'https://jsearch.p.rapidapi.com/search';
-      const params = new URLSearchParams({
-        query: query,
-        page: '1',
-        num_pages: '1',
-        country: country,
-        employment_types: 'FULLTIME,PARTTIME,CONTRACTOR',
-      });
-
-      console.log(`Searching JSearch for: ${query} in ${country}`);
-      
-      const response = await fetch(`${jsearchUrl}?${params}`, {
-        method: 'GET',
-        headers: {
-          'X-RapidAPI-Key': rapidApiKey,
-          'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
-        },
-      });
-      
-      if (!response.ok) {
-        console.error(`JSearch API error: ${response.status} ${response.statusText}`);
-        const errorText = await response.text();
-        console.error('Error response:', errorText);
-        continue;
-      }
-
-      const data = await response.json();
-      console.log(`JSearch response for ${query}:`, {
-        status: data.status,
-        resultsCount: data.data?.length || 0
-      });
-
-      if (data.status === 'OK' && data.data && data.data.length > 0) {
-        const mappedJobs = data.data
-          // Filter to match the company (case-insensitive)
-          .filter((job: any) => {
-            const jobCompany = (job.employer_name || '').toLowerCase();
-            return jobCompany.includes(company.toLowerCase()) || company.toLowerCase().includes(jobCompany);
-          })
-          .map((job: any, idx: number): JobOpening => {
-            const applyUrl: string = job.job_apply_link || job.job_google_link || '';
-            const hostname = (() => {
-              try { return new URL(applyUrl).hostname.replace(/^www\./, ''); } catch { return 'jsearch'; }
-            })();
-            
-            const title: string = job.job_title || role;
-            const comp: string = job.employer_name || company;
-            const loc: string = job.job_city && job.job_state 
-              ? `${job.job_city}, ${job.job_state}` 
-              : job.job_country || currentLocation || 'Remote';
-            const created: string = job.job_posted_at_datetime_utc 
-              ? new Date(job.job_posted_at_datetime_utc).toISOString().slice(0, 10)
-              : new Date().toISOString().slice(0, 10);
-            
-            const salaryRange = (job.job_min_salary && job.job_max_salary)
-              ? `$${Math.round(job.job_min_salary/1000)}K - $${Math.round(job.job_max_salary/1000)}K`
-              : job.job_salary_currency && job.job_salary_period 
-                ? `Competitive ${job.job_salary_period} salary`
-                : 'Competitive salary';
-                
-            const expLevel = /vp|vice president|head|director|sr\.?\s*director|senior director/i.test(title)
-              ? 'executive'
-              : /senior|lead|principal/i.test(title)
-                ? 'senior'
-                : 'mid';
-                
-            const jobType = job.job_employment_type?.toLowerCase() || 'full-time';
-
-            // Extract skills from job description and highlights
-            const description = job.job_description || '';
-            const qualifications = job.job_highlights?.Qualifications || [];
-            const responsibilities = job.job_highlights?.Responsibilities || [];
-            
-            const requiredSkills = extractSkillsFromText([description, ...qualifications].join(' '));
-            const preferredSkills = extractSkillsFromText([...responsibilities].join(' '));
-
-            return {
-              id: `jsearch-${company}-${idx}-${job.job_id || ''}`,
-              title,
-              company: comp,
-              location: loc,
-              type: jobType,
-              experience_level: expLevel,
-              salary_range: salaryRange,
-              required_skills: requiredSkills.slice(0, 5),
-              preferred_skills: preferredSkills.slice(0, 5),
-              description: description || `${title} at ${comp}`,
-              posted_date: created,
-              match_score: 0, // calculated later
-              source: hostname,
-              apply_url: applyUrl,
-            };
-          });
-
-        allJobs.push(...mappedJobs);
-      }
-    } catch (error) {
-      console.error(`Error searching for ${role} at ${company}:`, error);
-      continue;
-    }
-  }
-
-  return allJobs;
-}
-
 // Helper function to extract skills from text
 function extractSkillsFromText(text: string): string[] {
   const commonSkills = [
-    'JavaScript', 'TypeScript', 'Python', 'Java', 'React', 'Node.js', 'SQL', 'AWS', 'Docker', 'Kubernetes',
-    'GraphQL', 'REST API', 'MongoDB', 'PostgreSQL', 'Redis', 'Git', 'Jenkins', 'CI/CD', 'Agile', 'Scrum',
-    'Machine Learning', 'Data Science', 'Analytics', 'Product Management', 'User Research', 'A/B Testing',
-    'Figma', 'Sketch', 'UI/UX', 'CSS', 'HTML', 'Vue.js', 'Angular', 'Express.js', 'Spring Boot',
-    'TensorFlow', 'PyTorch', 'Pandas', 'NumPy', 'Tableau', 'Power BI', 'Spark', 'Hadoop', 'Kafka',
-    'Leadership', 'Communication', 'Project Management', 'Problem Solving', 'Teamwork', 'Strategic Planning'
+    'Product Management', 'Leadership', 'Strategy', 'Analytics', 'Agile', 'Scrum',
+    'JavaScript', 'Python', 'SQL', 'AWS', 'React', 'Node.js', 'Docker', 'Kubernetes',
+    'Machine Learning', 'Data Science', 'UI/UX', 'Project Management', 'Communication',
+    'Stakeholder Management', 'Go-to-Market', 'Customer Research', 'A/B Testing'
   ];
   
   const lowerText = text.toLowerCase();
@@ -299,77 +175,22 @@ function extractSkillsFromText(text: string): string[] {
   );
 }
 
-// Calculate match score based on various factors
-function calculateMatchScore(
-  job: JobOpening, 
-  userSkills: string[], 
-  targetRoles: string[], 
-  currentLocation?: string, 
-  preferredLocations?: string[]
-): number {
-  let score = 50; // Base score
+// Calculate match score for a job
+function calculateMatchScore(job: any, targetRoles: string[], company: string): number {
+  let score = 60; // Base score
   
-  // Role match (30 points max)
-  const jobTitle = job.title.toLowerCase();
-  const roleMatch = targetRoles.some(role => 
-    jobTitle.includes(role.toLowerCase()) || role.toLowerCase().includes(jobTitle.split(' ')[0])
-  );
-  if (roleMatch) score += 30;
+  // Check if job title matches target roles
+  const jobTitle = (job.job_title || '').toLowerCase();
+  const roleMatch = targetRoles.some(role => {
+    const roleWords = role.replace('-', ' ').toLowerCase();
+    return jobTitle.includes(roleWords) || roleWords.split(' ').some(word => jobTitle.includes(word));
+  });
+  if (roleMatch) score += 25;
   
-  // Skills match (20 points max)
-  const userSkillsLower = userSkills.map(s => s.toLowerCase());
-  const jobSkills = [...job.required_skills, ...job.preferred_skills].map(s => s.toLowerCase());
-  const matchingSkills = jobSkills.filter(skill => 
-    userSkillsLower.some(userSkill => userSkill.includes(skill) || skill.includes(userSkill))
-  );
-  const skillsMatchPercentage = jobSkills.length > 0 ? matchingSkills.length / jobSkills.length : 0;
-  score += Math.floor(skillsMatchPercentage * 20);
-  
-  // Location match (10 points max)
-  const locationScore = getLocationMatchScore(job.location, currentLocation, preferredLocations);
-  score += Math.floor(locationScore * 10);
-  
-  // Experience level match (10 points max)
-  // This is a simplified check - you might want to make this more sophisticated
-  score += 10;
+  // Check if company matches (already filtered, so give bonus)
+  score += 15;
   
   return Math.min(score, 100);
-}
-
-// Calculate location match score (0-1)
-function getLocationMatchScore(jobLocation: string, currentLocation?: string, preferredLocations?: string[]): number {
-  if (!jobLocation) return 0.5;
-  
-  const jobLoc = jobLocation.toLowerCase();
-  
-  // Check if it's remote
-  if (jobLoc.includes('remote')) return 1;
-  
-  // Check current location match
-  if (currentLocation && jobLoc.includes(currentLocation.toLowerCase())) return 1;
-  
-  // Check preferred locations match
-  if (preferredLocations) {
-    for (const prefLoc of preferredLocations) {
-      if (jobLoc.includes(prefLoc.toLowerCase())) return 0.9;
-    }
-  }
-  
-  // Same country/region gets partial score
-  if (currentLocation) {
-    const currentLoc = currentLocation.toLowerCase();
-    if ((jobLoc.includes('india') && currentLoc.includes('india')) ||
-        (jobLoc.includes('usa') && currentLoc.includes('usa')) ||
-        (jobLoc.includes('united states') && currentLoc.includes('united states'))) {
-      return 0.7;
-    }
-  }
-  
-  return 0.3; // Different location
-}
-
-function formatDate(date: Date): string {
-  return date.toISOString().split('T')[0];
 }
 
 // Mock LinkedIn job search
