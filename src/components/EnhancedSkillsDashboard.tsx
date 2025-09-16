@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { JobMatchingService, type CompanyJobsResult, type JobOpening } from "@/services/jobMatchingService";
 import { 
   ArrowLeft, 
   TrendingUp, 
@@ -29,7 +30,9 @@ import {
   Briefcase,
   Edit3,
   Trash2,
-  Settings
+  Settings,
+  Building2,
+  MapPin
 } from "lucide-react";
 
 interface EnhancedSkillsDashboardProps {
@@ -64,6 +67,13 @@ interface SkillAnalysisData {
   sourceLinks: any[];
 }
 
+interface JobInsights {
+  totalOpportunities: number;
+  topSkillsInDemand: string[];
+  averageMatchScore: number;
+  recommendedActions: string[];
+}
+
 export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps) => {
   const { toast } = useToast();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -75,6 +85,11 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
   const [editingSkill, setEditingSkill] = useState<Skill | null>(null);
   const [editSkillName, setEditSkillName] = useState("");
   const [editSkillLevel, setEditSkillLevel] = useState(5);
+  
+  // Job matching state
+  const [companyJobsResults, setCompanyJobsResults] = useState<CompanyJobsResult[]>([]);
+  const [jobInsights, setJobInsights] = useState<JobInsights | null>(null);
+  const [isLoadingJobs, setIsLoadingJobs] = useState(false);
 
   useEffect(() => {
     loadProfileData();
@@ -191,6 +206,12 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
           },
           sourceLinks: generateTargetedLinks()
         });
+      }
+
+      // Load job matches if target companies are selected
+      if (profileData?.target_companies && profileData.target_companies.length > 0) {
+        // Delay job matching until skills are loaded
+        setTimeout(() => loadJobMatches(), 500);
       }
 
     } catch (error) {
@@ -354,6 +375,42 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
         description: "Failed to update skill",
         variant: "destructive",
       });
+    }
+  };
+
+  const loadJobMatches = async () => {
+    if (!profile?.target_companies || profile.target_companies.length === 0) {
+      setCompanyJobsResults([]);
+      setJobInsights(null);
+      return;
+    }
+
+    try {
+      setIsLoadingJobs(true);
+      const userSkills = skills.map(skill => skill.skill_name);
+      const targetRoles = profile.target_roles || [];
+      
+      const jobResults = await JobMatchingService.findMatchingJobs(
+        profile.target_companies,
+        targetRoles,
+        userSkills,
+        profile.experience_level
+      );
+      
+      setCompanyJobsResults(jobResults);
+      
+      const insights = await JobMatchingService.getJobInsights(jobResults);
+      setJobInsights(insights);
+      
+    } catch (error) {
+      console.error('Error loading job matches:', error);
+      toast({
+        title: "Job matching failed",
+        description: "Failed to load job opportunities",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingJobs(false);
     }
   };
 
@@ -592,7 +649,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
 
           {/* Main Analysis */}
           <Tabs defaultValue="skills" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="skills">Real-Time Analysis</TabsTrigger>
               <TabsTrigger value="strengths">Your Skills</TabsTrigger>
               <TabsTrigger 
@@ -602,6 +659,12 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                 <span className="relative z-10">Growth Skills</span>
                 <div className="absolute top-1 right-1 w-2 h-2 bg-gradient-to-r from-amber-400 to-orange-400 rounded-full animate-pulse"></div>
               </TabsTrigger>
+              {profile?.target_companies && profile.target_companies.length > 0 && (
+                <TabsTrigger value="opportunities">
+                  <Building2 className="h-4 w-4 mr-1" />
+                  Company Opportunities
+                </TabsTrigger>
+              )}
               <TabsTrigger 
                 value="recommendations"
                 className="relative overflow-hidden bg-gradient-to-r from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100 border border-purple-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-100 data-[state=active]:to-pink-100 data-[state=active]:text-purple-900 data-[state=active]:border-purple-300 dark:from-purple-950 dark:to-pink-950 dark:border-purple-800 dark:data-[state=active]:from-purple-900 dark:data-[state=active]:to-pink-900"
@@ -874,6 +937,218 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                   )}
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="opportunities" className="space-y-6">
+              {isLoadingJobs ? (
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-center py-8">
+                      <RefreshCw className="h-6 w-6 animate-spin text-primary mr-2" />
+                      <span>Loading job opportunities...</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : companyJobsResults.length === 0 ? (
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="text-center py-8">
+                      <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">No Target Companies Selected</h3>
+                      <p className="text-muted-foreground mb-4">
+                        Add target companies to your profile to see relevant job opportunities and skill requirements.
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <>
+                  {/* Job Insights Summary */}
+                  {jobInsights && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <BarChart3 className="h-5 w-5 text-primary" />
+                          Opportunity Overview
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                          <div className="text-center p-4 bg-muted rounded-lg">
+                            <div className="text-2xl font-bold text-primary">
+                              {jobInsights.totalOpportunities}
+                            </div>
+                            <div className="text-sm text-muted-foreground">Open Positions</div>
+                          </div>
+                          <div className="text-center p-4 bg-muted rounded-lg">
+                            <div className="text-2xl font-bold text-primary">
+                              {Math.round(jobInsights.averageMatchScore)}%
+                            </div>
+                            <div className="text-sm text-muted-foreground">Avg Match Score</div>
+                          </div>
+                          <div className="text-center p-4 bg-muted rounded-lg">
+                            <div className="text-2xl font-bold text-primary">
+                              {jobInsights.topSkillsInDemand.length}
+                            </div>
+                            <div className="text-sm text-muted-foreground">Skills in Demand</div>
+                          </div>
+                        </div>
+                        
+                        {jobInsights.topSkillsInDemand.length > 0 && (
+                          <div className="mb-4">
+                            <h4 className="font-semibold mb-2">Top Skills in Demand:</h4>
+                            <div className="flex flex-wrap gap-2">
+                              {jobInsights.topSkillsInDemand.slice(0, 8).map((skill, index) => (
+                                <Badge key={index} variant="secondary">
+                                  {skill}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div>
+                          <h4 className="font-semibold mb-2">Key Insights:</h4>
+                          <ul className="space-y-1">
+                            {jobInsights.recommendedActions.map((action, index) => (
+                              <li key={index} className="flex items-start gap-2">
+                                <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                                <span className="text-sm">{action}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Company Job Results */}
+                  {companyJobsResults.map((companyResult, index) => (
+                    <Card key={index}>
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Building2 className="h-5 w-5 text-primary" />
+                          {companyResult.company}
+                        </CardTitle>
+                        <CardDescription>
+                          {companyResult.total_openings} total openings • {companyResult.matching_roles.length} matching your target roles
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        {companyResult.matching_roles.length === 0 ? (
+                          <div className="text-center py-6">
+                            <AlertCircle className="h-8 w-8 text-yellow-500 mx-auto mb-2" />
+                            <p className="text-muted-foreground">
+                              No current openings match your target roles at {companyResult.company}.
+                            </p>
+                            <p className="text-sm text-muted-foreground mt-1">
+                              Consider broadening your target roles or check back later.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-4">
+                            {companyResult.matching_roles.slice(0, 3).map((job, jobIndex) => (
+                              <div key={jobIndex} className="border rounded-lg p-4">
+                                <div className="flex items-start justify-between mb-2">
+                                  <div>
+                                    <h4 className="font-semibold">{job.title}</h4>
+                                    <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
+                                      <span className="flex items-center gap-1">
+                                        <MapPin className="h-3 w-3" />
+                                        {job.location}
+                                      </span>
+                                      <span className="flex items-center gap-1">
+                                        <Clock className="h-3 w-3" />
+                                        {new Date(job.posted_date).toLocaleDateString()}
+                                      </span>
+                                      {job.salary_range && (
+                                        <span className="text-green-600 font-medium">
+                                          {job.salary_range}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <Badge variant={job.match_score >= 80 ? "default" : job.match_score >= 60 ? "secondary" : "outline"}>
+                                    {job.match_score}% match
+                                  </Badge>
+                                </div>
+                                
+                                <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
+                                  {job.description}
+                                </p>
+                                
+                                <div className="space-y-2">
+                                  <div>
+                                    <span className="text-sm font-medium">Required Skills: </span>
+                                    <div className="flex flex-wrap gap-1 mt-1">
+                                      {job.required_skills.map((skill, skillIndex) => (
+                                        <Badge key={skillIndex} variant="destructive" className="text-xs">
+                                          {skill}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  </div>
+                                  {job.preferred_skills.length > 0 && (
+                                    <div>
+                                      <span className="text-sm font-medium">Preferred Skills: </span>
+                                      <div className="flex flex-wrap gap-1 mt-1">
+                                        {job.preferred_skills.map((skill, skillIndex) => (
+                                          <Badge key={skillIndex} variant="secondary" className="text-xs">
+                                            {skill}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                            
+                            {companyResult.matching_roles.length > 3 && (
+                              <p className="text-sm text-muted-foreground text-center">
+                                +{companyResult.matching_roles.length - 3} more opportunities available
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Skills Gap Analysis */}
+                        {(companyResult.skills_gap.missing_skills.length > 0 || companyResult.skills_gap.skills_to_improve.length > 0) && (
+                          <div className="mt-6 pt-4 border-t">
+                            <h4 className="font-semibold mb-3">Skills Development for {companyResult.company}</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {companyResult.skills_gap.missing_skills.length > 0 && (
+                                <div>
+                                  <h5 className="text-sm font-medium text-red-600 mb-2">Critical Skills to Learn:</h5>
+                                  <div className="flex flex-wrap gap-1">
+                                    {companyResult.skills_gap.missing_skills.map((skill, skillIndex) => (
+                                      <Badge key={skillIndex} variant="destructive" className="text-xs">
+                                        {skill}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {companyResult.skills_gap.skills_to_improve.length > 0 && (
+                                <div>
+                                  <h5 className="text-sm font-medium text-yellow-600 mb-2">Nice to Have Skills:</h5>
+                                  <div className="flex flex-wrap gap-1">
+                                    {companyResult.skills_gap.skills_to_improve.map((skill, skillIndex) => (
+                                      <Badge key={skillIndex} variant="outline" className="text-xs">
+                                        {skill}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </>
+              )}
             </TabsContent>
 
             <TabsContent value="recommendations" className="space-y-6">
