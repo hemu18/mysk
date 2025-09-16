@@ -14,7 +14,133 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          bio: string | null
+          career_goals: string | null
+          created_at: string | null
+          current_role: string | null
+          email: string | null
+          experience_level: string | null
+          id: string
+          industry: string | null
+          name: string
+          profile_document_url: string | null
+          target_role: string | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          bio?: string | null
+          career_goals?: string | null
+          created_at?: string | null
+          current_role?: string | null
+          email?: string | null
+          experience_level?: string | null
+          id?: string
+          industry?: string | null
+          name: string
+          profile_document_url?: string | null
+          target_role?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          bio?: string | null
+          career_goals?: string | null
+          created_at?: string | null
+          current_role?: string | null
+          email?: string | null
+          experience_level?: string | null
+          id?: string
+          industry?: string | null
+          name?: string
+          profile_document_url?: string | null
+          target_role?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      skill_analysis: {
+        Row: {
+          analysis_data: Json | null
+          id: string
+          last_updated: string | null
+          market_insights: Json | null
+          profile_id: string | null
+          source_links: Json | null
+        }
+        Insert: {
+          analysis_data?: Json | null
+          id?: string
+          last_updated?: string | null
+          market_insights?: Json | null
+          profile_id?: string | null
+          source_links?: Json | null
+        }
+        Update: {
+          analysis_data?: Json | null
+          id?: string
+          last_updated?: string | null
+          market_insights?: Json | null
+          profile_id?: string | null
+          source_links?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "skill_analysis_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      skills: {
+        Row: {
+          created_at: string | null
+          growth_trend: string | null
+          id: string
+          is_core_skill: boolean | null
+          market_demand_score: number | null
+          profile_id: string | null
+          salary_impact: number | null
+          skill_level: number | null
+          skill_name: string
+        }
+        Insert: {
+          created_at?: string | null
+          growth_trend?: string | null
+          id?: string
+          is_core_skill?: boolean | null
+          market_demand_score?: number | null
+          profile_id?: string | null
+          salary_impact?: number | null
+          skill_level?: number | null
+          skill_name: string
+        }
+        Update: {
+          created_at?: string | null
+          growth_trend?: string | null
+          id?: string
+          is_core_skill?: boolean | null
+          market_demand_score?: number | null
+          profile_id?: string | null
+          salary_impact?: number | null
+          skill_level?: number | null
+          skill_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "skills_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
