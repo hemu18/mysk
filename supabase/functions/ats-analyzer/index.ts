@@ -161,18 +161,34 @@ Be honest in your assessment but constructive in your recommendations.
     });
 
     const openAIData = await response.json();
-    console.log('OpenAI response received');
+    console.log('OpenAI response received:', JSON.stringify(openAIData, null, 2));
 
-    if (!openAIData.choices || !openAIData.choices[0]) {
-      throw new Error('Invalid response from OpenAI');
+    if (!response.ok) {
+      console.error('OpenAI API error:', openAIData);
+      throw new Error(`OpenAI API error: ${openAIData.error?.message || 'Unknown error'}`);
+    }
+
+    if (!openAIData.choices || !openAIData.choices[0] || !openAIData.choices[0].message) {
+      console.error('Invalid OpenAI response structure:', openAIData);
+      throw new Error('Invalid response structure from OpenAI');
     }
 
     let analysisResult;
     try {
-      analysisResult = JSON.parse(openAIData.choices[0].message.content);
+      const content = openAIData.choices[0].message.content;
+      console.log('OpenAI content to parse:', content);
+      
+      // Clean the content in case there are markdown code blocks
+      const cleanContent = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      analysisResult = JSON.parse(cleanContent);
+      
+      console.log('Successfully parsed analysis result');
     } catch (parseError) {
       console.error('Failed to parse OpenAI response:', parseError);
+      console.error('Raw content:', openAIData.choices[0].message.content);
+      
       // Fallback analysis
+      console.log('Using fallback analysis');
       analysisResult = buildFallbackAnalysis(userProfile, jobTitle, jobDescription);
     }
 
@@ -187,9 +203,15 @@ Be honest in your assessment but constructive in your recommendations.
 
   } catch (error) {
     console.error('Error in ATS analyzer:', error);
+    console.error('Error stack:', error.stack);
+    
     return new Response(JSON.stringify({ 
       error: error.message,
-      success: false 
+      success: false,
+      debug: {
+        timestamp: new Date().toISOString(),
+        errorType: error.constructor.name
+      }
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
