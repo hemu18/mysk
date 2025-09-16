@@ -512,23 +512,23 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                         // Always allow unselection (when reducing count)
                         if (values.length <= targetRoles.length) {
                           setTargetRoles(values);
-                        } else if (values.length <= 3) {
-                          // Allow selection up to 3
+                        } else if (values.length <= 5) {
+                          // Allow selection up to 5
                           setTargetRoles(values);
                         } else {
-                          // Block selection beyond 3
+                          // Block selection beyond 5
                           toast({
                             title: "Selection Limit",
-                            description: "You can select maximum 3 target roles",
+                            description: "You can select maximum 5 target roles",
                             variant: "destructive",
                           });
                         }
                       }}
-                      placeholder="Select up to 3 target roles..."
+                      placeholder="Select up to 5 target roles..."
                     />
                     {targetRoles.length > 0 && (
                       <p className="text-xs text-muted-foreground">
-                        {targetRoles.length}/3 roles selected
+                        {targetRoles.length}/5 roles selected
                       </p>
                     )}
                   </div>
@@ -597,6 +597,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                         { value: "spotify", label: "Spotify" },
                         { value: "square", label: "Block (Square)" },
                         { value: "stripe", label: "Stripe" },
+                        { value: "surveymonkey", label: "SurveyMonkey" },
                         { value: "tesla", label: "Tesla" },
                         { value: "tiktok", label: "TikTok" },
                         { value: "twilio", label: "Twilio" },
@@ -652,6 +653,13 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                         { value: "unitedhealth", label: "UnitedHealth Group" },
                         { value: "anthem", label: "Anthem" },
                         { value: "teladoc", label: "Teladoc" },
+                        { value: "optum", label: "Optum" },
+                        { value: "humana", label: "Humana" },
+                        { value: "cigna", label: "Cigna" },
+                        { value: "aetna", label: "Aetna" },
+                        { value: "kaiser", label: "Kaiser Permanente" },
+                        { value: "cleveland-clinic", label: "Cleveland Clinic" },
+                        { value: "mayo-clinic", label: "Mayo Clinic" },
                         
                         // Media & Entertainment
                         { value: "disney", label: "Disney" },
@@ -691,23 +699,23 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                         // Always allow unselection (when reducing count)
                         if (values.length <= targetCompanies.length) {
                           setTargetCompanies(values);
-                        } else if (values.length <= 3) {
-                          // Allow selection up to 3
+                        } else if (values.length <= 5) {
+                          // Allow selection up to 5
                           setTargetCompanies(values);
                         } else {
-                          // Block selection beyond 3
+                          // Block selection beyond 5
                           toast({
                             title: "Selection Limit",
-                            description: "You can select maximum 3 target companies",
+                            description: "You can select maximum 5 target companies",
                             variant: "destructive",
                           });
                         }
                       }}
-                      placeholder="Select up to 3 target companies..."
+                      placeholder="Select up to 5 target companies..."
                     />
                     {targetCompanies.length > 0 && (
                       <p className="text-xs text-muted-foreground">
-                        {targetCompanies.length}/3 companies selected
+                        {targetCompanies.length}/5 companies selected
                       </p>
                     )}
                   </div>
