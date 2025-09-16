@@ -33,16 +33,44 @@ serve(async (req) => {
 
     const { profileData, skills } = await req.json();
 
-    // Generate real-time market analysis
+    // Normalize and sanitize skills (handle legacy pipe/comma strings, trim, dedupe)
+    const normalizeSkills = (items: any[]): { skill_name: string; skill_level: number }[] => {
+      const out: { skill_name: string; skill_level: number }[] = [];
+      const seen = new Set<string>();
+      for (const s of items || []) {
+        const rawName = String(s?.skill_name ?? '').trim();
+        const level = Number(s?.skill_level ?? 5) || 5;
+        const parts = rawName.split(/[|,]/).map((p) => p.trim()).filter(Boolean);
+        for (const p of parts) {
+          const key = p.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push({ skill_name: p.slice(0, 100), skill_level: Math.max(1, Math.min(10, level)) });
+          }
+        }
+      }
+      return out.slice(0, 50); // Safety limit
+    };
+
+    const normalizedSkills = normalizeSkills(skills);
+    // Build prompt using normalized skills and optional multi-target profile data
+    const targetRolesText = Array.isArray(profileData?.targetRoles) && profileData.targetRoles.length
+      ? profileData.targetRoles.join(', ')
+      : (profileData?.targetRole || 'Not specified');
+    const targetCompaniesText = Array.isArray(profileData?.targetCompanies) && profileData.targetCompanies.length
+      ? profileData.targetCompanies.join(', ')
+      : 'Not specified';
+
     const analysisPrompt = `As a career market analyst, provide a comprehensive skill analysis based on the following profile:
 
     Profile:
     - Current Role: ${profileData.currentRole || 'Not specified'}
-    - Target Role: ${profileData.targetRole || 'Not specified'}
+    - Target Roles: ${targetRolesText}
+    - Target Companies: ${targetCompaniesText}
     - Industry: ${profileData.industry || 'Not specified'}
     - Experience Level: ${profileData.experienceLevel || 'Not specified'}
     
-    Skills: ${skills.map((s: any) => `${s.skill_name} (Level: ${s.skill_level}/10)`).join(', ')}
+    Skills: ${normalizedSkills.map((s: any) => `${s.skill_name} (Level: ${s.skill_level}/10)`).join(', ')}
 
     Please provide:
     1. Market demand score (1-100) for each skill
@@ -86,45 +114,94 @@ serve(async (req) => {
       ]
     }`;
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openAIApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          { 
-            role: 'system', 
-            content: 'You are an expert career market analyst with access to current job market data. Provide realistic, data-driven insights. Always return valid JSON format.' 
-          },
-          { role: 'user', content: analysisPrompt }
-        ],
-        max_tokens: 2000,
-        temperature: 0.3,
-      }),
-    });
+    // Helper to produce a resilient fallback when AI is unavailable (e.g., quota)
+    const buildFallback = () => {
+      const salaryImpactFor = (name: string) => {
+        const n = name.toLowerCase();
+        if (/manager|lead|architect|ml|ai|cloud|aws|gcp|azure|security/.test(n)) return 'High';
+        if (/react|node|python|data|product|analytics|devops|scrum|agile/.test(n)) return 'Medium';
+        return 'Low';
+      };
+      const growthFor = (name: string) => (/ai|ml|cloud|data|security|platform|analytics/.test(name.toLowerCase()) ? 'Growing' : 'Stable');
+      const skillAnalysis = normalizedSkills.map((s) => ({
+        skillName: s.skill_name,
+        marketDemandScore: 60 + Math.floor(Math.random() * 25),
+        salaryImpact: salaryImpactFor(s.skill_name),
+        growthTrend: growthFor(s.skill_name),
+        recommendation: `Increase depth in ${s.skill_name} with a focused project and certification in the next 30 days.`,
+      }));
+      const marketInsights = {
+        averageSalary: 'N/A (offline mode)',
+        jobGrowthRate: 'N/A (offline mode)',
+        topEmployers: ['LinkedIn Jobs', 'Indeed', 'Glassdoor'],
+        emergingSkills: skillAnalysis
+          .filter((x) => x.growthTrend === 'Growing')
+          .slice(0, 3)
+          .map((x) => x.skillName),
+      };
+      const recommendations = [
+        {
+          title: 'Close Core Gaps Fast',
+          description: 'Pick one core role-defining skill and ship a portfolio artifact in 2 weeks.',
+          actionSteps: ['Define scope and success criteria', 'Publish artifact and gather feedback'],
+        },
+        {
+          title: 'Signal to Target Companies',
+          description: 'Align your portfolio to target companies and tailor your resume to their language.',
+          actionSteps: ['Rewrite resume bullets per company', 'Apply to 3 roles with referrals'],
+        },
+        {
+          title: 'Quantify Outcomes',
+          description: 'Translate skills into measurable business outcomes and include metrics.',
+          actionSteps: ['Add 2-3 quantified metrics per project', 'Track improvements weekly'],
+        },
+      ];
+      const skillGaps = skillAnalysis
+        .sort((a, b) => a.marketDemandScore - b.marketDemandScore)
+        .slice(0, 3)
+        .map((x) => x.skillName);
+      const sourceLinks = [
+        { title: 'LinkedIn Jobs', url: 'https://www.linkedin.com/jobs/', description: 'Live job postings' },
+        { title: 'Indeed', url: 'https://www.indeed.com/', description: 'Market demand signals' },
+        { title: 'Glassdoor', url: 'https://www.glassdoor.com/Job/index.htm', description: 'Salary benchmarks' },
+      ];
+      return { skillAnalysis, skillGaps, recommendations, marketInsights, sourceLinks, fallback: true };
+    };
 
-    const data = await response.json();
-    
-    if (!response.ok) {
-      console.error('OpenAI API error:', data);
-      throw new Error(data.error?.message || 'Failed to analyze skills');
-    }
+    let analysisResult: any = null;
 
-    let analysisResult;
     try {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openAIApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: 'You are an expert career market analyst with access to current job market data. Provide realistic, data-driven insights. Always return valid JSON format.' },
+            { role: 'user', content: analysisPrompt }
+          ],
+          max_tokens: 2000,
+          temperature: 0.3,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.error?.message || 'OpenAI request failed');
+      }
+
       const raw = data?.choices?.[0]?.message?.content || '';
-      // Strip code fences if present and extract JSON object safely
       const cleaned = raw.replace(/```json|```/g, '').trim();
       const start = cleaned.indexOf('{');
       const end = cleaned.lastIndexOf('}');
       const jsonText = start >= 0 && end > start ? cleaned.substring(start, end + 1) : cleaned;
       analysisResult = JSON.parse(jsonText);
-    } catch (parseError) {
-      console.error('Failed to parse JSON response:', data?.choices?.[0]?.message?.content);
-      throw new Error('Invalid analysis format received');
+    } catch (aiError) {
+      console.error('AI call failed, switching to fallback:', aiError);
+      analysisResult = buildFallback();
     }
 
     // Get profile to update analysis

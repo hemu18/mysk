@@ -139,6 +139,27 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('No session found');
 
+      // Normalize skills: split comma/pipe, trim, dedupe, clamp levels
+      const normalizedSkills = (() => {
+        const seen = new Set<string>();
+        const out: { skill_name: string; skill_level: number }[] = [];
+        for (const s of skills) {
+          const parts = String(s.skill_name || '')
+            .split(/[|,]/)
+            .map((p) => p.trim())
+            .filter(Boolean);
+          for (const p of parts) {
+            const key = p.toLowerCase();
+            if (!seen.has(key)) {
+              seen.add(key);
+              const lvl = Number(s.skill_level) || 5;
+              out.push({ skill_name: p.slice(0, 100), skill_level: Math.max(1, Math.min(10, lvl)) });
+            }
+          }
+        }
+        return out.slice(0, 50);
+      })();
+
       const { data, error } = await supabase.functions.invoke('analyze-skills', {
         body: { 
           profileData: {
@@ -148,10 +169,7 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
             industry: profile.industry,
             experienceLevel: profile.experience_level
           },
-          skills: skills.map(skill => ({
-            skill_name: skill.skill_name,
-            skill_level: skill.skill_level
-          }))
+          skills: normalizedSkills
         },
         headers: {
           Authorization: `Bearer ${session.access_token}`,
