@@ -114,10 +114,50 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
         .maybeSingle();
 
       if (!analysisError && analysisResult) {
+        // Extract skill gaps (skills with lower market demand scores)
+        let skillGaps: string[] = [];
+        if (Array.isArray(analysisResult.analysis_data)) {
+          skillGaps = (analysisResult.analysis_data as any[])
+            .filter((skill: any) => skill.marketDemandScore && skill.marketDemandScore < 65)
+            .map((skill: any) => skill.skillName)
+            .slice(0, 5); // Top 5 gaps
+        }
+
         setAnalysisData({
           skillAnalysis: Array.isArray(analysisResult.analysis_data) ? analysisResult.analysis_data : [],
-          skillGaps: [],
-          recommendations: [],
+          skillGaps: skillGaps,
+          recommendations: [
+            {
+              title: "Close Core Gaps Fast",
+              description: "Pick one core role-defining skill and ship a portfolio artifact in 2 weeks.",
+              actionSteps: [
+                "Define scope and success criteria for your lowest-scoring skills",
+                "Publish artifact and gather feedback",
+                "Focus on skills below 65 market demand score"
+              ],
+              priority: "High"
+            },
+            {
+              title: "Signal to Target Companies", 
+              description: "Align your portfolio to target companies and tailor your resume to their language.",
+              actionSteps: [
+                "Rewrite resume bullets per target company",
+                "Apply to 3 roles with referrals",
+                "Research company-specific requirements"
+              ],
+              priority: "Medium"
+            },
+            {
+              title: "Leverage Growing Skills",
+              description: "Focus development efforts on skills with 'Growing' market trends for maximum impact.",
+              actionSteps: [
+                "Prioritize AI & Data-driven skills",
+                "Add platform strategy certifications", 
+                "Track market demand changes monthly"
+              ],
+              priority: "Medium"
+            }
+          ],
           marketInsights: analysisResult.market_insights || {},
           sourceLinks: Array.isArray(analysisResult.source_links) ? analysisResult.source_links : []
         });
