@@ -6,6 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -476,9 +477,32 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">Target Role</p>
-                    <p className="text-sm font-bold text-blue-700 dark:text-blue-300">
-                      {profile.target_roles?.length ? profile.target_roles.slice(0, 2).join(', ') : 'Not Set'}
-                    </p>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <p className="text-sm font-bold text-blue-700 dark:text-blue-300 truncate max-w-[120px] cursor-help">
+                            {profile.target_roles?.length ? profile.target_roles.join(', ') : 'Not Set'}
+                          </p>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs">
+                          <div className="space-y-1">
+                            <p className="font-medium">Target Roles:</p>
+                            {profile.target_roles?.length ? (
+                              <ul className="text-sm space-y-1">
+                                {profile.target_roles.map((role, index) => (
+                                  <li key={index} className="flex items-center gap-2">
+                                    <div className="w-1.5 h-1.5 bg-blue-400 rounded-full"></div>
+                                    {role.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-sm text-muted-foreground">No target roles set</p>
+                            )}
+                          </div>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
                     <p className="text-xs text-muted-foreground mt-1">
                       {profile.target_roles?.length || 0} targets
                     </p>
@@ -571,8 +595,20 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="skills">Real-Time Analysis</TabsTrigger>
               <TabsTrigger value="strengths">Your Skills</TabsTrigger>
-              <TabsTrigger value="growth">Growth Skills</TabsTrigger>
-              <TabsTrigger value="recommendations">AI Recommendations</TabsTrigger>
+              <TabsTrigger 
+                value="growth" 
+                className="relative overflow-hidden bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border border-amber-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-100 data-[state=active]:to-orange-100 data-[state=active]:text-amber-900 data-[state=active]:border-amber-300 dark:from-amber-950 dark:to-orange-950 dark:border-amber-800 dark:data-[state=active]:from-amber-900 dark:data-[state=active]:to-orange-900"
+              >
+                <span className="relative z-10">Growth Skills</span>
+                <div className="absolute top-1 right-1 w-2 h-2 bg-gradient-to-r from-amber-400 to-orange-400 rounded-full animate-pulse"></div>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="recommendations"
+                className="relative overflow-hidden bg-gradient-to-r from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100 border border-purple-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-100 data-[state=active]:to-pink-100 data-[state=active]:text-purple-900 data-[state=active]:border-purple-300 dark:from-purple-950 dark:to-pink-950 dark:border-purple-800 dark:data-[state=active]:from-purple-900 dark:data-[state=active]:to-pink-900"
+              >
+                <span className="relative z-10">AI Recommendations</span>
+                <div className="absolute top-1 right-1 w-2 h-2 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full animate-pulse"></div>
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="skills" className="space-y-6">
@@ -742,6 +778,17 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
             </TabsContent>
 
             <TabsContent value="growth" className="space-y-6">
+              <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950 dark:to-orange-950 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-gradient-to-r from-amber-400 to-orange-400 rounded-lg">
+                    <Target className="h-5 w-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-amber-900 dark:text-amber-100">Premium Feature</h3>
+                    <p className="text-sm text-amber-700 dark:text-amber-300">Advanced role-specific growth analysis powered by AI market intelligence</p>
+                  </div>
+                </div>
+              </div>
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -830,6 +877,17 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
             </TabsContent>
 
             <TabsContent value="recommendations" className="space-y-6">
+              <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950 dark:to-pink-950 border border-purple-200 dark:border-purple-800 rounded-lg p-4 mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-gradient-to-r from-purple-400 to-pink-400 rounded-lg">
+                    <Sparkles className="h-5 w-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-purple-900 dark:text-purple-100">Premium AI Feature</h3>
+                    <p className="text-sm text-purple-700 dark:text-purple-300">Personalized career recommendations with actionable insights</p>
+                  </div>
+                </div>
+              </div>
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
