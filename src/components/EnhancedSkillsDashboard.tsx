@@ -4,6 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { 
@@ -21,7 +24,11 @@ import {
   BarChart3,
   ExternalLink,
   RefreshCw,
-  Sparkles
+  Sparkles,
+  Briefcase,
+  Edit3,
+  Trash2,
+  Settings
 } from "lucide-react";
 
 interface EnhancedSkillsDashboardProps {
@@ -63,6 +70,10 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
   const [analysisData, setAnalysisData] = useState<SkillAnalysisData | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [editingSkill, setEditingSkill] = useState<Skill | null>(null);
+  const [editSkillName, setEditSkillName] = useState("");
+  const [editSkillLevel, setEditSkillLevel] = useState(5);
 
   useEffect(() => {
     loadProfileData();
@@ -206,6 +217,76 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
     }
   };
 
+  const editSkill = (skill: Skill) => {
+    setEditingSkill(skill);
+    setEditSkillName(skill.skill_name);
+    setEditSkillLevel(skill.skill_level);
+  };
+
+  const deleteSkill = async (skillId: string) => {
+    try {
+      const { error } = await supabase
+        .from('skills')
+        .delete()
+        .eq('id', skillId);
+
+      if (error) throw error;
+
+      setSkills(skills.filter(s => s.id !== skillId));
+      toast({
+        title: "Skill deleted",
+        description: "The skill has been removed from your profile",
+      });
+    } catch (error) {
+      console.error('Error deleting skill:', error);
+      toast({
+        title: "Delete failed",
+        description: "Failed to delete skill",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const saveSkillEdit = async () => {
+    if (!editingSkill) return;
+
+    try {
+      const { error } = await supabase
+        .from('skills')
+        .update({
+          skill_name: editSkillName,
+          skill_level: editSkillLevel,
+          is_core_skill: editSkillLevel >= 7
+        })
+        .eq('id', editingSkill.id);
+
+      if (error) throw error;
+
+      setSkills(skills.map(s => s.id === editingSkill.id ? {
+        ...s,
+        skill_name: editSkillName,
+        skill_level: editSkillLevel,
+        is_core_skill: editSkillLevel >= 7
+      } : s));
+      
+      setEditingSkill(null);
+      setEditSkillName("");
+      setEditSkillLevel(5);
+      
+      toast({
+        title: "Skill updated",
+        description: "Your skill has been updated successfully",
+      });
+    } catch (error) {
+      console.error('Error updating skill:', error);
+      toast({
+        title: "Update failed",
+        description: "Failed to update skill",
+        variant: "destructive",
+      });
+    }
+  };
+
   const getPriorityColor = (priority: string) => {
     switch (priority?.toLowerCase()) {
       case "high": return "destructive";
@@ -303,65 +384,75 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
           </div>
 
           {/* Market Overview Cards */}
-          {analysisData?.marketInsights && (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 dark:from-green-950 dark:to-green-900 dark:border-green-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Avg Salary</p>
-                      <p className="text-2xl font-bold text-green-700 dark:text-green-300">
-                        {analysisData.marketInsights.averageSalary || 'N/A'}
-                      </p>
-                    </div>
-                    <Target className="h-8 w-8 text-green-600" />
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 dark:from-green-950 dark:to-green-900 dark:border-green-800">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Current Role</p>
+                    <p className="text-lg font-bold text-green-700 dark:text-green-300">
+                      {profile.current_role || 'Not Set'}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {skills.length} skills tracked
+                    </p>
                   </div>
-                </CardContent>
-              </Card>
+                  <Briefcase className="h-8 w-8 text-green-600" />
+                </div>
+              </CardContent>
+            </Card>
 
-              <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 dark:from-blue-950 dark:to-blue-900 dark:border-blue-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Job Growth</p>
-                      <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">
-                        {analysisData.marketInsights.jobGrowthRate || 'N/A'}
-                      </p>
-                    </div>
-                    <TrendingUp className="h-8 w-8 text-blue-600" />
+            <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 dark:from-blue-950 dark:to-blue-900 dark:border-blue-800">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Target Role</p>
+                    <p className="text-sm font-bold text-blue-700 dark:text-blue-300">
+                      {profile.target_roles?.length ? profile.target_roles.slice(0, 2).join(', ') : 'Not Set'}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {profile.target_roles?.length || 0} targets
+                    </p>
                   </div>
-                </CardContent>
-              </Card>
+                  <Target className="h-8 w-8 text-blue-600" />
+                </div>
+              </CardContent>
+            </Card>
 
-              <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200 dark:from-purple-950 dark:to-purple-900 dark:border-purple-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Top Skills</p>
-                      <p className="text-lg font-bold text-purple-700 dark:text-purple-300">
-                        {analysisData.marketInsights.emergingSkills?.slice(0, 2).join(', ') || 'N/A'}
-                      </p>
-                    </div>
-                    <Brain className="h-8 w-8 text-purple-600" />
+            <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200 dark:from-purple-950 dark:to-purple-900 dark:border-purple-800">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Market Data</p>
+                    <p className="text-lg font-bold text-purple-700 dark:text-purple-300">
+                      {analysisData?.marketInsights?.averageSalary || 'Run Analysis'}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {analysisData ? 'Live data' : 'No data yet'}
+                    </p>
                   </div>
-                </CardContent>
-              </Card>
+                  <Brain className="h-8 w-8 text-purple-600" />
+                </div>
+              </CardContent>
+            </Card>
 
-              <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 dark:from-orange-950 dark:to-orange-900 dark:border-orange-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Top Employers</p>
-                      <div className="text-sm font-bold text-orange-700 dark:text-orange-300">
-                        {analysisData.marketInsights.topEmployers?.slice(0, 2).join(', ') || 'N/A'}
-                      </div>
+            <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 dark:from-orange-950 dark:to-orange-900 dark:border-orange-800">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Growth Trend</p>
+                    <div className="text-lg font-bold text-orange-700 dark:text-orange-300">
+                      {analysisData?.marketInsights?.jobGrowthRate || 'Analyze Skills'}
                     </div>
-                    <Users className="h-8 w-8 text-orange-600" />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {analysisData ? 'Current data' : 'Get insights'}
+                    </p>
                   </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
+                  <TrendingUp className="h-8 w-8 text-orange-600" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
           {/* Source Links */}
           {analysisData?.sourceLinks && analysisData.sourceLinks.length > 0 && (
@@ -469,55 +560,102 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
 
             <TabsContent value="strengths" className="space-y-6">
               <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CheckCircle className="h-5 w-5 text-green-500" />
-                    Your Current Skills
-                  </CardTitle>
-                  <CardDescription>
-                    Skills in your profile with market data
-                  </CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Star className="h-5 w-5 text-primary" />
+                      Your Skills Portfolio
+                    </CardTitle>
+                    <CardDescription>
+                      {skills.length} skills tracked • Core skills highlighted
+                    </CardDescription>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => setIsEditingProfile(true)}
+                    className="flex items-center gap-2"
+                  >
+                    <Settings className="h-4 w-4" />
+                    Edit Profile
+                  </Button>
                 </CardHeader>
                 <CardContent>
                   {skills.length > 0 ? (
-                    <div className="grid gap-4">
-                      {skills.map((skill) => (
-                        <div key={skill.id} className="flex items-center justify-between p-4 border rounded-lg bg-muted/20">
-                          <div className="space-y-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {skills.map((skill, index) => (
+                        <div key={index} className="border rounded-lg p-4 space-y-3 group">
+                          <div className="flex items-center justify-between">
+                            <h3 className="font-medium">{skill.skill_name}</h3>
                             <div className="flex items-center gap-2">
-                              <h3 className="font-semibold">{skill.skill_name}</h3>
                               {skill.is_core_skill && (
-                                <Badge variant="secondary">
-                                  <Star className="h-3 w-3 mr-1" />
-                                  Core Skill
+                                <Badge variant="default" className="text-xs">
+                                  Core
                                 </Badge>
                               )}
-                            </div>
-                            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                              <span>Your Level: {skill.skill_level}/10</span>
-                              {skill.market_demand_score && (
-                                <span>Market Demand: {skill.market_demand_score}/100</span>
-                              )}
-                              {skill.salary_impact && (
-                                <span className={getSalaryImpactColor(String(skill.salary_impact))}>
-                                  Salary Impact: {skill.salary_impact}
-                                </span>
-                              )}
+                              <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  onClick={() => editSkill(skill)}
+                                  className="h-6 w-6 p-0"
+                                >
+                                  <Edit3 className="h-3 w-3" />
+                                </Button>
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  onClick={() => deleteSkill(skill.id)}
+                                  className="h-6 w-6 p-0 text-destructive hover:text-destructive"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
                             </div>
                           </div>
-                          <div className="text-right space-y-1">
-                            <div className="flex items-center gap-2">
-                              {getTrendIcon(skill.growth_trend)}
-                              <span className="font-bold text-lg">{skill.skill_level}/10</span>
+                          
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">Your Level</span>
+                              <span className="font-medium">{skill.skill_level}/10</span>
                             </div>
+                            <Progress value={skill.skill_level * 10} className="h-2" />
+                          </div>
+                          
+                          {skill.market_demand_score && (
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between text-sm">
+                                <span className="text-muted-foreground">Market Demand</span>
+                                <span className="font-medium">{skill.market_demand_score}/100</span>
+                              </div>
+                              <Progress value={skill.market_demand_score} className="h-2" />
+                            </div>
+                          )}
+                          
+                          <div className="flex items-center justify-between text-xs">
+                            {skill.growth_trend && (
+                              <div className="flex items-center gap-1">
+                                {getTrendIcon(skill.growth_trend)}
+                                <span className="text-muted-foreground">{skill.growth_trend}</span>
+                              </div>
+                            )}
+                            {skill.salary_impact && (
+                              <span className={`font-medium ${getSalaryImpactColor(String(skill.salary_impact))}`}>
+                                {skill.salary_impact} Impact
+                              </span>
+                            )}
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
                     <div className="text-center py-8">
-                      <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                      <p className="text-muted-foreground">No skills found. Add skills to your profile first.</p>
+                      <BookOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                      <h3 className="text-lg font-medium mb-2">No Skills Added Yet</h3>
+                      <p className="text-muted-foreground mb-4">
+                        Add skills to see detailed analysis and recommendations
+                      </p>
+                      <Button onClick={onBack}>Add Skills</Button>
                     </div>
                   )}
                 </CardContent>
@@ -532,37 +670,94 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                     AI-Powered Recommendations
                   </CardTitle>
                   <CardDescription>
-                    Personalized learning paths based on real-time market analysis
+                    {profile.target_roles?.length 
+                      ? `Role transition recommendations: ${profile.current_role} → ${profile.target_roles.join(', ')}`
+                      : `Skill development recommendations for your current role: ${profile.current_role}`
+                    }
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {analysisData?.recommendations && analysisData.recommendations.length > 0 ? (
-                    <div className="space-y-4">
-                      {analysisData.recommendations.map((rec, index) => (
-                        <div key={index} className="p-4 border rounded-lg bg-primary/5 border-primary/20">
-                          <h4 className="font-semibold text-primary mb-2">{rec.title}</h4>
-                          <p className="text-sm text-muted-foreground mb-3">{rec.description}</p>
-                          {rec.actionSteps && (
-                            <ul className="space-y-2 text-sm">
-                              {rec.actionSteps.map((step: string, stepIndex: number) => (
-                                <li key={stepIndex} className="flex items-center gap-2">
-                                  <div className="w-2 h-2 bg-primary rounded-full"></div>
-                                  {step}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
+                    <div className="space-y-6">
+                      {/* Role comparison matrix if target roles exist */}
+                      {profile.target_roles?.length > 0 && (
+                        <div className="mb-8">
+                          <h3 className="text-lg font-semibold mb-4">Role Transition Map</h3>
+                          <div className="bg-muted/30 p-6 rounded-lg">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                              <div className="space-y-3">
+                                <h4 className="font-medium text-green-700 dark:text-green-300">Current Role: {profile.current_role}</h4>
+                                <div className="space-y-2">
+                                  {skills.slice(0, 5).map((skill, idx) => (
+                                    <div key={idx} className="flex items-center justify-between text-sm">
+                                      <span>{skill.skill_name}</span>
+                                      <Badge variant="outline" className="text-xs">Level {skill.skill_level}</Badge>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="space-y-3">
+                                <h4 className="font-medium text-blue-700 dark:text-blue-300">Target Role: {profile.target_roles[0]}</h4>
+                                <div className="space-y-2">
+                                  {analysisData.skillGaps?.slice(0, 5).map((gap, idx) => (
+                                    <div key={idx} className="flex items-center justify-between text-sm">
+                                      <span className="text-muted-foreground">{gap}</span>
+                                      <Badge variant="destructive" className="text-xs">Gap</Badge>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                      ))}
+                      )}
+
+                      {/* Recommendations */}
+                      <div className="space-y-6">
+                        {analysisData.recommendations.map((rec, index) => (
+                          <div key={index} className="border rounded-lg p-6">
+                            <div className="flex items-start justify-between mb-4">
+                              <div className="space-y-2">
+                                <h3 className="text-lg font-semibold">{rec.title}</h3>
+                                <p className="text-muted-foreground">{rec.description}</p>
+                              </div>
+                              <Badge variant="outline">
+                                Priority {rec.priority || "Medium"}
+                              </Badge>
+                            </div>
+                            
+                            {rec.actionSteps && rec.actionSteps.length > 0 && (
+                              <div className="space-y-2">
+                                <h4 className="font-medium">Action Steps:</h4>
+                                <ul className="list-disc list-inside space-y-1">
+                                  {rec.actionSteps.map((step, stepIndex) => (
+                                    <li key={stepIndex} className="text-sm text-muted-foreground">
+                                      {step}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ) : (
                     <div className="text-center py-8">
-                      <Brain className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                      <Sparkles className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                      <h3 className="text-lg font-medium mb-2">No Recommendations Yet</h3>
                       <p className="text-muted-foreground mb-4">
-                        No recommendations available. Run skill analysis to get AI-powered recommendations.
+                        {profile.target_roles?.length 
+                          ? `Get personalized recommendations for transitioning from ${profile.current_role} to ${profile.target_roles.join(', ')}`
+                          : `Get recommendations to advance in your current role: ${profile.current_role}`
+                        }
                       </p>
                       <Button onClick={runSkillAnalysis} disabled={isAnalyzing}>
-                        {isAnalyzing ? 'Analyzing...' : 'Get Recommendations'}
+                        {isAnalyzing ? (
+                          <><RefreshCw className="h-4 w-4 mr-2 animate-spin" /> Analyzing...</>
+                        ) : (
+                          <><Sparkles className="h-4 w-4 mr-2" /> Get Recommendations</>
+                        )}
                       </Button>
                     </div>
                   )}
@@ -572,6 +767,49 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
           </Tabs>
         </div>
       </div>
+
+      {/* Edit Skill Dialog */}
+      <Dialog open={!!editingSkill} onOpenChange={() => setEditingSkill(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Skill</DialogTitle>
+            <DialogDescription>
+              Update your skill details
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="skillName">Skill Name</Label>
+              <Input
+                id="skillName"
+                value={editSkillName}
+                onChange={(e) => setEditSkillName(e.target.value)}
+                placeholder="Enter skill name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="skillLevel">Skill Level: {editSkillLevel}/10</Label>
+              <input
+                type="range"
+                id="skillLevel"
+                min="1"
+                max="10"
+                value={editSkillLevel}
+                onChange={(e) => setEditSkillLevel(Number(e.target.value))}
+                className="w-full"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingSkill(null)}>
+              Cancel
+            </Button>
+            <Button onClick={saveSkillEdit}>
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

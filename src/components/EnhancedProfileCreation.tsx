@@ -350,26 +350,78 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                     <Label>Target Roles</Label>
                     <MultiSelect
                       options={[
+                        // Individual Contributor Levels
                         { value: "software-engineer", label: "Software Engineer" },
                         { value: "senior-software-engineer", label: "Senior Software Engineer" },
-                        { value: "tech-lead", label: "Tech Lead" },
-                        { value: "engineering-manager", label: "Engineering Manager" },
-                        { value: "product-manager", label: "Product Manager" },
-                        { value: "senior-product-manager", label: "Senior Product Manager" },
-                        { value: "data-scientist", label: "Data Scientist" },
-                        { value: "data-engineer", label: "Data Engineer" },
-                        { value: "devops-engineer", label: "DevOps Engineer" },
+                        { value: "staff-software-engineer", label: "Staff Software Engineer" },
+                        { value: "principal-software-engineer", label: "Principal Software Engineer" },
+                        { value: "distinguished-engineer", label: "Distinguished Engineer" },
                         { value: "frontend-developer", label: "Frontend Developer" },
                         { value: "backend-developer", label: "Backend Developer" },
                         { value: "fullstack-developer", label: "Full Stack Developer" },
                         { value: "mobile-developer", label: "Mobile Developer" },
-                        { value: "ui-ux-designer", label: "UI/UX Designer" },
-                        { value: "architect", label: "Software Architect" },
-                        { value: "cto", label: "Chief Technology Officer" },
-                        { value: "consultant", label: "Technology Consultant" },
-                        { value: "qa-engineer", label: "QA Engineer" },
+                        { value: "data-scientist", label: "Data Scientist" },
+                        { value: "senior-data-scientist", label: "Senior Data Scientist" },
+                        { value: "staff-data-scientist", label: "Staff Data Scientist" },
+                        { value: "data-engineer", label: "Data Engineer" },
+                        { value: "senior-data-engineer", label: "Senior Data Engineer" },
+                        { value: "machine-learning-engineer", label: "ML Engineer" },
+                        { value: "senior-ml-engineer", label: "Senior ML Engineer" },
+                        { value: "devops-engineer", label: "DevOps Engineer" },
+                        { value: "senior-devops-engineer", label: "Senior DevOps Engineer" },
+                        { value: "platform-engineer", label: "Platform Engineer" },
                         { value: "security-engineer", label: "Security Engineer" },
-                        { value: "machine-learning-engineer", label: "ML Engineer" }
+                        { value: "senior-security-engineer", label: "Senior Security Engineer" },
+                        { value: "qa-engineer", label: "QA Engineer" },
+                        { value: "senior-qa-engineer", label: "Senior QA Engineer" },
+                        { value: "ui-ux-designer", label: "UI/UX Designer" },
+                        { value: "senior-designer", label: "Senior Designer" },
+                        { value: "architect", label: "Software Architect" },
+                        { value: "solutions-architect", label: "Solutions Architect" },
+                        { value: "enterprise-architect", label: "Enterprise Architect" },
+                        
+                        // Management & Leadership
+                        { value: "tech-lead", label: "Tech Lead" },
+                        { value: "team-lead", label: "Team Lead" },
+                        { value: "engineering-manager", label: "Engineering Manager" },
+                        { value: "senior-engineering-manager", label: "Senior Engineering Manager" },
+                        { value: "director-engineering", label: "Director of Engineering" },
+                        { value: "senior-director-engineering", label: "Senior Director of Engineering" },
+                        { value: "vp-engineering", label: "VP of Engineering" },
+                        { value: "head-of-engineering", label: "Head of Engineering" },
+                        { value: "cto", label: "Chief Technology Officer" },
+                        { value: "chief-architect", label: "Chief Architect" },
+                        
+                        // Product Management
+                        { value: "product-manager", label: "Product Manager" },
+                        { value: "senior-product-manager", label: "Senior Product Manager" },
+                        { value: "principal-product-manager", label: "Principal Product Manager" },
+                        { value: "group-product-manager", label: "Group Product Manager" },
+                        { value: "director-product", label: "Director of Product" },
+                        { value: "senior-director-product", label: "Senior Director of Product" },
+                        { value: "vp-product", label: "VP of Product" },
+                        { value: "head-of-product", label: "Head of Product" },
+                        { value: "cpo", label: "Chief Product Officer" },
+                        
+                        // Data & Analytics Leadership
+                        { value: "data-team-lead", label: "Data Team Lead" },
+                        { value: "analytics-manager", label: "Analytics Manager" },
+                        { value: "data-science-manager", label: "Data Science Manager" },
+                        { value: "director-data", label: "Director of Data" },
+                        { value: "vp-data", label: "VP of Data" },
+                        { value: "head-of-data", label: "Head of Data" },
+                        { value: "chief-data-officer", label: "Chief Data Officer" },
+                        
+                        // Specialized Roles
+                        { value: "consultant", label: "Technology Consultant" },
+                        { value: "senior-consultant", label: "Senior Technology Consultant" },
+                        { value: "principal-consultant", label: "Principal Consultant" },
+                        { value: "technical-program-manager", label: "Technical Program Manager" },
+                        { value: "senior-tpm", label: "Senior Technical Program Manager" },
+                        { value: "research-scientist", label: "Research Scientist" },
+                        { value: "applied-scientist", label: "Applied Scientist" },
+                        { value: "startup-founder", label: "Startup Founder" },
+                        { value: "technical-co-founder", label: "Technical Co-Founder" }
                       ]}
                       selected={targetRoles}
                       onChange={setTargetRoles}
