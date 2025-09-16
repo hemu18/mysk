@@ -32,6 +32,14 @@ serve(async (req) => {
 
     console.log('Job search request:', { targetCompanies, targetRoles, experienceLevel, currentLocation });
 
+    // Determine locations to search (prefer preferredLocations, then currentLocation)
+    const normalizedPreferred = Array.isArray(preferredLocations)
+      ? preferredLocations.filter((s: string) => typeof s === 'string' && s.trim().length > 0)
+      : [];
+    const searchLocations: string[] = normalizedPreferred.length
+      ? normalizedPreferred.slice(0, 3)
+      : (currentLocation ? [currentLocation] : []);
+    console.log('Using search locations:', searchLocations);
     // Check if JSearch/RapidAPI is configured
     const rapidApiKey = Deno.env.get('RAPIDAPI_KEY');
     
@@ -57,47 +65,62 @@ serve(async (req) => {
         // Search for each target role
         for (const role of targetRoles.slice(0, 2)) { // Limit to 2 roles per company
           const query = `${role.replace('-', ' ')} ${company}`.trim();
-          const country = currentLocation?.toLowerCase().includes('india') ? 'India' : 'United States';
-          
-          const jsearchUrl = 'https://jsearch.p.rapidapi.com/search';
-          const params = new URLSearchParams({
-            query: query,
-            page: '1',
-            num_pages: '1',
-            country: country,
-            employment_types: 'FULLTIME,PARTTIME,CONTRACTOR',
-          });
 
-          console.log(`Searching JSearch for: ${query} in ${country}`);
-          
-          const response = await fetch(`${jsearchUrl}?${params}`, {
-            method: 'GET',
-            headers: {
-              'X-RapidAPI-Key': rapidApiKey,
-              'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
-            },
-          });
-          
-          if (!response.ok) {
-            console.error(`JSearch API error: ${response.status} ${response.statusText}`);
-            continue;
-          }
+          // Search across preferred locations (or currentLocation). If none, do a generic search (by country if derivable)
+          const locs = searchLocations.length ? searchLocations.slice(0, 3) : [undefined as unknown as string];
+          for (const loc of locs) {
+            const jsearchUrl = 'https://jsearch.p.rapidapi.com/search';
+            const params = new URLSearchParams({
+              query: query,
+              page: '1',
+              num_pages: '1',
+              employment_types: 'FULLTIME,PARTTIME,CONTRACTOR',
+            });
 
-          const data = await response.json();
-          console.log(`JSearch response for ${query}: ${data.data?.length || 0} jobs found`);
+            const countryCode = getCountryCodeFromLocation(loc || currentLocation);
+            if (countryCode) params.set('country', countryCode);
+            if (loc) params.set('location', loc);
 
-          if (data.status === 'OK' && data.data && data.data.length > 0) {
-            const filteredJobs = data.data
-              .filter((job: any) => {
+            console.log(`Searching JSearch for: ${query} ${loc ? `in ${loc}` : countryCode ? `(country=${countryCode})` : ''}`);
+
+            const response = await fetch(`${jsearchUrl}?${params}`, {
+              method: 'GET',
+              headers: {
+                'X-RapidAPI-Key': rapidApiKey,
+                'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
+              },
+            });
+            
+            if (!response.ok) {
+              console.error(`JSearch API error: ${response.status} ${response.statusText}`);
+              continue;
+            }
+
+            const data = await response.json();
+            console.log(`JSearch response for ${query} ${loc ? `(${loc})` : ''}: ${data.data?.length || 0} jobs found`);
+
+            if (data.status === 'OK' && data.data && data.data.length > 0) {
+              // Filter by company first
+              const byCompany = data.data.filter((job: any) => {
                 const jobCompany = (job.employer_name || '').toLowerCase();
                 return jobCompany.includes(company.toLowerCase()) || company.toLowerCase().includes(jobCompany);
-              })
-              .slice(0, 5) // Limit to 5 jobs per role
-              const mappedJobs = data.data
-                .filter((job: any) => {
-                  const jobCompany = (job.employer_name || '').toLowerCase();
-                  return jobCompany.includes(company.toLowerCase()) || company.toLowerCase().includes(jobCompany);
-                })
+              });
+
+              // Strictly filter by location when user specified preferred/current locations; allow remote anywhere
+              const filteredByLocation = (searchLocations.length > 0)
+                ? byCompany.filter((job: any) => {
+                    const jobLoc = `${job.job_city || ''}, ${job.job_state || ''}, ${job.job_country || ''}`.toLowerCase();
+                    const isRemote = job.job_is_remote === true || /remote/.test(`${job.job_title || ''} ${job.job_description || ''}`.toLowerCase());
+                    if (isRemote) return true;
+                    return searchLocations.some((pl: string) => {
+                      const plLower = pl.toLowerCase();
+                      return jobLoc.includes(plLower) ||
+                             (plLower.includes('india') && (job.job_country || '').toLowerCase().includes('india'));
+                    });
+                  })
+                : byCompany;
+
+              const mappedJobs = filteredByLocation
                 .slice(0, 5)
                 .map((job: any) => {
                   const applyUrl = job.job_apply_link || job.job_google_link || '#';
@@ -106,12 +129,15 @@ serve(async (req) => {
                     const u = new URL(applyUrl);
                     sourceHost = u.hostname.replace(/^www\./, '') || sourceHost;
                   } catch {}
+                  const locText = job.job_city && job.job_state
+                    ? `${job.job_city}, ${job.job_state}`
+                    : (job.job_country || currentLocation || 'Remote');
                   const mapped: any = {
                     id: `jsearch-${company}-${job.job_id || Math.random()}`,
                     title: job.job_title || role,
                     company: job.employer_name || company,
-                    location: job.job_city && job.job_state ? `${job.job_city}, ${job.job_state}` : (currentLocation || 'Remote'),
-                    type: job.job_employment_type?.toLowerCase() || 'full-time',
+                    location: locText,
+                    type: (job.job_employment_type || '').toString().toLowerCase() || 'full-time',
                     experience_level: experienceLevel,
                     salary_range: job.job_min_salary && job.job_max_salary 
                       ? `$${Math.round(job.job_min_salary/1000)}K - $${Math.round(job.job_max_salary/1000)}K`
@@ -119,6 +145,21 @@ serve(async (req) => {
                     required_skills: extractSkillsFromText(job.job_description || '').slice(0, 5),
                     preferred_skills: extractSkillsFromText((job.job_highlights?.Responsibilities || []).join(' ') || '').slice(0, 5),
                     description: job.job_description || `${job.job_title} at ${job.employer_name}`,
+                    posted_date: job.job_posted_at_datetime_utc
+                      ? new Date(job.job_posted_at_datetime_utc).toISOString().split('T')[0]
+                      : new Date().toISOString().split('T')[0],
+                    match_score: 0,
+                    source: sourceHost,
+                    apply_url: applyUrl
+                  };
+                  mapped.match_score = calculateMatchScore(mapped, userSkills, targetRoles, currentLocation, preferredLocations);
+                  return mapped;
+                });
+
+              matchingJobs.push(...mappedJobs);
+            }
+          }
+        }
                     posted_date: job.job_posted_at_datetime_utc ? new Date(job.job_posted_at_datetime_utc).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
                     match_score: 0,
                     source: sourceHost,
@@ -200,6 +241,18 @@ function extractSkillsFromText(text: string): string[] {
   return commonSkills.filter(skill => 
     lowerText.includes(skill.toLowerCase())
   );
+}
+
+// Helper: derive country code from a location string
+function getCountryCodeFromLocation(location?: string): string | undefined {
+  if (!location) return undefined;
+  const l = location.toLowerCase();
+  if (l.includes('india') || /\bin\b/.test(l)) return 'in';
+  if (l.includes('united states') || l.includes('usa') || /\bus\b/.test(l)) return 'us';
+  if (l.includes('united kingdom') || l.includes('uk') || l.includes('england')) return 'gb';
+  if (l.includes('canada')) return 'ca';
+  if (l.includes('australia')) return 'au';
+  return undefined;
 }
 
 // Removed duplicate calculateMatchScore (consolidated below)
