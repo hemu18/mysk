@@ -73,7 +73,7 @@ serve(async (req) => {
       const jobsWithScores = allJobs.map(job => ({
         ...job,
         match_score: calculateMatchScore(job, userSkills, targetRoles, currentLocation, preferredLocations)
-      })).filter(job => job.match_score > 50);
+      })).filter(job => job.match_score >= 30);
       
       // Sort by location preference first, then match score
       jobsWithScores.sort((a, b) => {
@@ -173,7 +173,7 @@ function generateMockLinkedInJobs(company: string, targetRoles: string[]): JobOp
 
 function generateMockIndeedJobs(company: string, targetRoles: string[]): JobOpening[] {
   const jobs: JobOpening[] = [];
-  const jobCount = Math.floor(Math.random() * 4) + 2; // 2-5 jobs
+  const jobCount = Math.floor(Math.random() * 4) + 3; // 3-6 jobs
   
   for (let i = 0; i < jobCount; i++) {
     const role = targetRoles[Math.floor(Math.random() * targetRoles.length)];
@@ -200,7 +200,7 @@ function generateMockIndeedJobs(company: string, targetRoles: string[]): JobOpen
 
 function generateMockGlassdoorJobs(company: string, targetRoles: string[]): JobOpening[] {
   const jobs: JobOpening[] = [];
-  const jobCount = Math.floor(Math.random() * 3) + 1; // 1-3 jobs
+  const jobCount = Math.floor(Math.random() * 3) + 2; // 2-4 jobs
   
   for (let i = 0; i < jobCount; i++) {
     const role = targetRoles[Math.floor(Math.random() * targetRoles.length)];
@@ -248,24 +248,34 @@ function generateJobTitle(role: string): string {
 
 function getCompanyLocation(company: string): string {
   const locations: Record<string, string[]> = {
-    "google": ["Mountain View, CA", "New York, NY", "Austin, TX", "Seattle, WA"],
-    "microsoft": ["Redmond, WA", "Seattle, WA", "San Francisco, CA", "Austin, TX"],
-    "apple": ["Cupertino, CA", "Austin, TX", "Seattle, WA"],
-    "amazon": ["Seattle, WA", "Austin, TX", "Boston, MA", "New York, NY"],
-    "meta": ["Menlo Park, CA", "Seattle, WA", "Austin, TX", "New York, NY"],
-    "netflix": ["Los Gatos, CA", "Los Angeles, CA", "New York, NY"],
-    "salesforce": ["San Francisco, CA", "New York, NY", "Chicago, IL", "Atlanta, GA"],
-    "uber": ["San Francisco, CA", "New York, NY", "Austin, TX"],
-    "airbnb": ["San Francisco, CA", "New York, NY", "Portland, OR"],
-    "spotify": ["New York, NY", "Boston, MA", "Los Angeles, CA"],
-    "dropbox": ["San Francisco, CA", "Austin, TX", "Seattle, WA"],
-    "slack": ["San Francisco, CA", "New York, NY", "Denver, CO"],
-    "zoom": ["San Jose, CA", "Austin, TX", "Denver, CO"],
-    "surveymonkey": ["San Mateo, CA", "Austin, TX", "Portland, OR"],
-    "optum": ["Minneapolis, MN", "Boston, MA", "Austin, TX", "Remote"]
+    "google": ["Mountain View, CA", "New York, NY", "Bangalore, India", "Hyderabad, India", "Gurugram, India", "Remote"],
+    "microsoft": ["Redmond, WA", "Seattle, WA", "Bangalore, India", "Hyderabad, India", "Noida, India", "Remote"],
+    "apple": ["Cupertino, CA", "Bangalore, India", "Hyderabad, India", "Remote"],
+    "amazon": ["Seattle, WA", "Bangalore, India", "Hyderabad, India", "Chennai, India", "Pune, India", "Remote"],
+    "meta": ["Menlo Park, CA", "Bangalore, India", "Hyderabad, India", "Remote"],
+    "netflix": ["Los Gatos, CA", "Mumbai, India", "Remote"],
+    "salesforce": ["San Francisco, CA", "Hyderabad, India", "Bangalore, India", "Remote"],
+    "uber": ["San Francisco, CA", "Bangalore, India", "Hyderabad, India", "Remote"],
+    "airbnb": ["San Francisco, CA", "Gurugram, India", "Remote"],
+    "spotify": ["New York, NY", "Mumbai, India", "Remote"],
+    "dropbox": ["San Francisco, CA", "Bangalore, India", "Remote"],
+    "slack": ["San Francisco, CA", "Pune, India", "Remote"],
+    "zoom": ["San Jose, CA", "Chennai, India", "Remote"],
+    "surveymonkey": ["San Mateo, CA", "Bangalore, India", "Remote"],
+    "optum": ["Minneapolis, MN", "Hyderabad, India", "Gurugram, India", "Remote"]
   };
   
-  const companyLocations = locations[company.toLowerCase()] || ["San Francisco, CA", "New York, NY", "Austin, TX", "Remote"];
+  const companyLocations = locations[company.toLowerCase()] || [
+    "Bangalore, India",
+    "Hyderabad, India",
+    "Gurugram, India",
+    "Noida, India",
+    "Pune, India",
+    "Mumbai, India",
+    "Chennai, India",
+    "New Delhi, India",
+    "Remote"
+  ];
   return companyLocations[Math.floor(Math.random() * companyLocations.length)];
 }
 
@@ -312,30 +322,33 @@ function getPreferredSkills(role: string): string[] {
 function getLocationMatchScore(jobLocation: string, currentLocation?: string, preferredLocations?: string[]): number {
   if (!currentLocation && !preferredLocations) return 0;
   
-  // Perfect match with current location
-  if (currentLocation && jobLocation.toLowerCase().includes(currentLocation.toLowerCase())) {
+  const jl = jobLocation.toLowerCase();
+  const curr = currentLocation?.toLowerCase();
+  // Perfect match with current city or country
+  if (curr && (jl.includes(curr) || (curr.includes('india') && jl.includes('india')))) {
     return 100;
   }
   
-  // Match with preferred locations
-  if (preferredLocations) {
+  // Match with preferred locations (city or country)
+  if (preferredLocations && preferredLocations.length) {
     for (const preferred of preferredLocations) {
-      if (jobLocation.toLowerCase().includes(preferred.toLowerCase())) {
+      const pl = preferred.toLowerCase();
+      if (jl.includes(pl) || (pl.includes('india') && jl.includes('india'))) {
         return 80;
       }
     }
   }
   
   // Remote jobs get moderate score
-  if (jobLocation.toLowerCase().includes('remote')) {
+  if (jl.includes('remote')) {
     return 60;
   }
   
   // Same state/region gets lower score
   if (currentLocation) {
-    const currentState = currentLocation.split(',')[1]?.trim();
-    const jobState = jobLocation.split(',')[1]?.trim();
-    if (currentState && jobState && currentState.toLowerCase() === jobState.toLowerCase()) {
+    const currentParts = currentLocation.split(',').map(s => s.trim().toLowerCase());
+    const jobParts = jobLocation.split(',').map(s => s.trim().toLowerCase());
+    if (currentParts[1] && jobParts[1] && currentParts[1] === jobParts[1]) {
       return 40;
     }
   }

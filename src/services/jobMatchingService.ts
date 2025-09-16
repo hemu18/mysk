@@ -293,10 +293,34 @@ export class JobMatchingService {
         !userSkillsLower.includes(skill.toLowerCase())
       );
 
+      // Sort jobs by location relevance then match score
+      const getLocScore = (job: JobOpening) => {
+        if (!currentLocation && !preferredLocations) return 0;
+        const jl = job.location.toLowerCase();
+        const curr = currentLocation?.toLowerCase();
+        if (curr && (jl.includes(curr) || (curr.includes('india') && jl.includes('india')))) return 100;
+        if (preferredLocations && preferredLocations.length) {
+          for (const pl of preferredLocations) {
+            const pll = pl.toLowerCase();
+            if (jl.includes(pll) || (pll.includes('india') && jl.includes('india'))) return 80;
+          }
+        }
+        if (jl.includes('remote')) return 60;
+        return 0;
+      };
+      const sortedJobs = matchingJobs
+        .slice()
+        .sort((a, b) => {
+          const la = getLocScore(a);
+          const lb = getLocScore(b);
+          if (la !== lb) return lb - la;
+          return b.match_score - a.match_score;
+        });
+
       results.push({
         company,
         total_openings: companyJobs.length,
-        matching_roles: matchingJobs.sort((a, b) => b.match_score - a.match_score),
+        matching_roles: sortedJobs,
         skills_gap: {
           missing_skills: missingSkills,
           skills_to_improve: skillsToImprove

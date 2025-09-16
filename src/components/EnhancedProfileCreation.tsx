@@ -51,7 +51,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   const [currentLocation, setCurrentLocation] = useState("");
   const [preferredLocations, setPreferredLocations] = useState<string[]>([]);
   const [profileDocumentUrl, setProfileDocumentUrl] = useState<string | null>(null);
-
+  const [profileDocumentSignedUrl, setProfileDocumentSignedUrl] = useState<string | null>(null);
   // Load existing profile data
   const loadExistingProfile = async () => {
     try {
@@ -116,6 +116,27 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
   useEffect(() => {
     loadExistingProfile();
   }, []);
+
+  // Generate a signed URL for existing resume so it can be viewed/downloaded
+  useEffect(() => {
+    (async () => {
+      try {
+        if (!profileDocumentUrl) {
+          setProfileDocumentSignedUrl(null);
+          return;
+        }
+        const { data, error } = await supabase.storage
+          .from('profiles')
+          .createSignedUrl(profileDocumentUrl, 60 * 60); // 1 hour
+        if (!error) {
+          setProfileDocumentSignedUrl(data.signedUrl);
+        }
+      } catch (e) {
+        console.error('Signed URL error:', e);
+        setProfileDocumentSignedUrl(null);
+      }
+    })();
+  }, [profileDocumentUrl]);
 
   if (isLoading) {
     return (
@@ -814,7 +835,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="experienceLevel">Experience Level</Label>
-                      <Select onValueChange={setExperienceLevel}>
+                      <Select value={experienceLevel} onValueChange={setExperienceLevel}>
                         <SelectTrigger>
                           <SelectValue placeholder="Select experience level" />
                         </SelectTrigger>
@@ -828,7 +849,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="industry">Industry</Label>
-                      <Select onValueChange={setIndustry}>
+                      <Select value={industry} onValueChange={setIndustry}>
                         <SelectTrigger>
                           <SelectValue placeholder="Select your industry" />
                         </SelectTrigger>
@@ -891,6 +912,30 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                           >
                             <X className="h-4 w-4" />
                           </Button>
+                        </div>
+                      ) : profileDocumentUrl ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-5 w-5 text-primary" />
+                            <a
+                              href={profileDocumentSignedUrl ?? undefined}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm underline"
+                            >
+                              View saved resume
+                            </a>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => fileInputRef.current?.click()}
+                              disabled={isUploading}
+                            >
+                              {isUploading ? 'Uploading...' : 'Replace Resume/CV'}
+                            </Button>
+                          </div>
                         </div>
                       ) : (
                         <div className="space-y-2">
