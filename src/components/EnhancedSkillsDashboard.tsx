@@ -184,7 +184,10 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
               priority: "Medium"
             }
           ],
-          marketInsights: analysisResult.market_insights || {},
+          marketInsights: {
+            ...(analysisResult.market_insights as any || {}),
+            growthSkills: (analysisResult.market_insights as any)?.growthSkills || []
+          },
           sourceLinks: generateTargetedLinks()
         });
       }
@@ -511,13 +514,16 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                   <div>
                     <p className="text-sm text-muted-foreground">Growth Skills</p>
                     <div className="text-lg font-bold text-orange-700 dark:text-orange-300">
-                      {analysisData?.skillAnalysis ? 
-                        analysisData.skillAnalysis.filter(skill => skill.growthTrend === 'Growing').length
+                      {analysisData?.marketInsights?.growthSkills ? 
+                        analysisData.marketInsights.growthSkills.length
                         : 'Analyze Skills'
                       }
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {analysisData ? `${analysisData.skillAnalysis?.filter(s => s.growthTrend === 'Growing').length || 0} growing trends` : 'Get insights'}
+                      {analysisData?.marketInsights?.growthSkills ? 
+                        `${analysisData.marketInsights.growthSkills.length} skills to develop for target roles` 
+                        : 'Get role-specific insights'
+                      }
                     </p>
                   </div>
                   <TrendingUp className="h-8 w-8 text-orange-600" />
@@ -562,9 +568,10 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
 
           {/* Main Analysis */}
           <Tabs defaultValue="skills" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="skills">Real-Time Analysis</TabsTrigger>
               <TabsTrigger value="strengths">Your Skills</TabsTrigger>
+              <TabsTrigger value="growth">Growth Skills</TabsTrigger>
               <TabsTrigger value="recommendations">AI Recommendations</TabsTrigger>
             </TabsList>
 
@@ -728,6 +735,94 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
                         Add skills to see detailed analysis and recommendations
                       </p>
                       <Button onClick={onBack}>Add Skills</Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="growth" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Target className="h-5 w-5 text-orange-600" />
+                    Role-Specific Growth Skills
+                  </CardTitle>
+                  <CardDescription>
+                    Skills you need to develop for your target roles based on market analysis
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {analysisData?.marketInsights?.growthSkills && analysisData.marketInsights.growthSkills.length > 0 ? (
+                    <div className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {analysisData.marketInsights.growthSkills.map((growthSkill: any, index: number) => (
+                          <div key={index} className="border rounded-lg p-6 space-y-4">
+                            <div className="flex items-start justify-between">
+                              <div className="space-y-2">
+                                <h3 className="text-lg font-semibold text-primary">{growthSkill.skillName}</h3>
+                                <Badge variant={growthSkill.priority === 'Critical' ? 'destructive' : growthSkill.priority === 'High' ? 'default' : 'secondary'}>
+                                  {growthSkill.priority} Priority
+                                </Badge>
+                              </div>
+                              <TrendingUp className="h-6 w-6 text-orange-600" />
+                            </div>
+                            
+                            <div className="space-y-3">
+                              <div>
+                                <h4 className="font-medium text-sm mb-1">Why You Need This</h4>
+                                <p className="text-sm text-muted-foreground">{growthSkill.rationale}</p>
+                              </div>
+                              
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                                <div>
+                                  <span className="font-medium">Time to Acquire:</span>
+                                  <p className="text-muted-foreground">{growthSkill.timeToAcquire}</p>
+                                </div>
+                                <div>
+                                  <span className="font-medium">Learning Path:</span>
+                                  <p className="text-muted-foreground">{growthSkill.learningPath}</p>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      
+                      <div className="bg-gradient-to-r from-orange-50 to-yellow-50 dark:from-orange-950 dark:to-yellow-950 border border-orange-200 dark:border-orange-800 rounded-lg p-6">
+                        <div className="flex items-start gap-4">
+                          <div className="p-2 bg-orange-100 dark:bg-orange-900 rounded-lg">
+                            <Target className="h-5 w-5 text-orange-600" />
+                          </div>
+                          <div className="space-y-2">
+                            <h3 className="font-semibold text-orange-900 dark:text-orange-100">
+                              Focus on Critical Skills First
+                            </h3>
+                            <p className="text-sm text-orange-700 dark:text-orange-300">
+                              Prioritize skills marked as "Critical" - these are essential for successful role transitions. 
+                              Start with one skill at a time and build concrete evidence through projects or certifications.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                      <h3 className="text-lg font-medium mb-2">No Growth Skills Analysis Yet</h3>
+                      <p className="text-muted-foreground mb-4">
+                        {profile.target_roles?.length 
+                          ? `Get targeted skill recommendations for transitioning to ${profile.target_roles.join(', ')}`
+                          : "Set your target roles in your profile to get personalized growth recommendations"
+                        }
+                      </p>
+                      <Button onClick={runSkillAnalysis} disabled={isAnalyzing}>
+                        {isAnalyzing ? (
+                          <><RefreshCw className="h-4 w-4 mr-2 animate-spin" /> Analyzing...</>
+                        ) : (
+                          <><Target className="h-4 w-4 mr-2" /> Analyze Growth Skills</>
+                        )}
+                      </Button>
                     </div>
                   )}
                 </CardContent>
