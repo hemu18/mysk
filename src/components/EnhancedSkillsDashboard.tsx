@@ -423,12 +423,15 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-muted-foreground">Market Data</p>
+                    <p className="text-sm text-muted-foreground">Market Score</p>
                     <p className="text-lg font-bold text-purple-700 dark:text-purple-300">
-                      {analysisData?.marketInsights?.averageSalary || 'Run Analysis'}
+                      {analysisData?.skillAnalysis ? 
+                        `${Math.round(analysisData.skillAnalysis.reduce((acc, skill) => acc + skill.marketDemandScore, 0) / analysisData.skillAnalysis.length)}/100` 
+                        : 'Run Analysis'
+                      }
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {analysisData ? 'Live data' : 'No data yet'}
+                      {analysisData ? `Avg across ${analysisData.skillAnalysis?.length || 0} skills` : 'No data yet'}
                     </p>
                   </div>
                   <Brain className="h-8 w-8 text-purple-600" />
@@ -440,12 +443,15 @@ export const EnhancedSkillsDashboard = ({ onBack }: EnhancedSkillsDashboardProps
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-muted-foreground">Growth Trend</p>
+                    <p className="text-sm text-muted-foreground">Growth Skills</p>
                     <div className="text-lg font-bold text-orange-700 dark:text-orange-300">
-                      {analysisData?.marketInsights?.jobGrowthRate || 'Analyze Skills'}
+                      {analysisData?.skillAnalysis ? 
+                        analysisData.skillAnalysis.filter(skill => skill.growthTrend === 'Growing').length
+                        : 'Analyze Skills'
+                      }
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {analysisData ? 'Current data' : 'Get insights'}
+                      {analysisData ? `${analysisData.skillAnalysis?.filter(s => s.growthTrend === 'Growing').length || 0} growing trends` : 'Get insights'}
                     </p>
                   </div>
                   <TrendingUp className="h-8 w-8 text-orange-600" />
