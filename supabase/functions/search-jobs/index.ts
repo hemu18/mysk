@@ -160,29 +160,6 @@ serve(async (req) => {
             }
           }
         }
-                    posted_date: job.job_posted_at_datetime_utc ? new Date(job.job_posted_at_datetime_utc).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-                    match_score: 0,
-                    source: sourceHost,
-                    apply_url: applyUrl
-                  };
-                  mapped.match_score = calculateMatchScore(mapped, userSkills, targetRoles, currentLocation, preferredLocations);
-                  return mapped;
-                });
-
-              // Apply preferred locations filter if provided
-              const filteredByPreferred = (preferredLocations && preferredLocations.length > 0)
-                ? mappedJobs.filter((j: any) => {
-                    const loc = (j.location || '').toLowerCase();
-                    if (loc.includes('remote')) return true;
-                    return preferredLocations.some((pl: string) => loc.includes(pl.toLowerCase()));
-                  })
-                : mappedJobs;
-
-              const jobsForCompany = filteredByPreferred.length > 0 ? filteredByPreferred : mappedJobs;
-
-              matchingJobs.push(...jobsForCompany);
-          }
-        }
       } catch (error) {
         console.error(`Error searching for ${company}:`, error);
       }
