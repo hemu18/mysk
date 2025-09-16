@@ -1,0 +1,525 @@
+import { useState, useRef } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Slider } from "@/components/ui/slider";
+import { Plus, X, Upload, Sparkles, FileText, ArrowLeft, User, Briefcase, Target } from "lucide-react";
+import { useToast } from "@/components/ui/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+
+interface Skill {
+  name: string;
+  level: number;
+}
+
+interface EnhancedProfileCreationProps {
+  onBack: () => void;
+  onComplete: () => void;
+}
+
+export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileCreationProps) => {
+  const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [currentStep, setCurrentStep] = useState(1);
+  const [isGeneratingBio, setIsGeneratingBio] = useState(false);
+  const [isGeneratingGoals, setIsGeneratingGoals] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [currentRole, setCurrentRole] = useState("");
+  const [targetRole, setTargetRole] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [experienceLevel, setExperienceLevel] = useState("");
+  const [bio, setBio] = useState("");
+  const [careerGoals, setCareerGoals] = useState("");
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [newSkill, setNewSkill] = useState("");
+  const [skillLevel, setSkillLevel] = useState(5);
+
+  const handleSkillAdd = () => {
+    if (newSkill.trim()) {
+      setSkills([...skills, { name: newSkill, level: skillLevel }]);
+      setNewSkill("");
+      setSkillLevel(5);
+    }
+  };
+
+  const handleSkillRemove = (index: number) => {
+    setSkills(skills.filter((_, i) => i !== index));
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) { // 10MB limit
+      toast({
+        title: "File too large",
+        description: "Please select a file smaller than 10MB",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setUploadedFile(file);
+    setIsUploading(true);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('No user found');
+
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.id}/profile-${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('profiles')
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      toast({
+        title: "File uploaded successfully",
+        description: "Your profile document has been uploaded",
+      });
+
+    } catch (error) {
+      console.error('Upload error:', error);
+      toast({
+        title: "Upload failed",
+        description: "Failed to upload profile document",
+        variant: "destructive",
+      });
+      setUploadedFile(null);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const generateContent = async (contentType: 'bio' | 'career_goals') => {
+    const isGenerating = contentType === 'bio' ? setIsGeneratingBio : setIsGeneratingGoals;
+    isGenerating(true);
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('No session found');
+
+      const profileData = {
+        name,
+        currentRole,
+        targetRole,
+        industry,
+        experienceLevel,
+        skills: skills.map(s => s.name)
+      };
+
+      const { data, error } = await supabase.functions.invoke('generate-profile-content', {
+        body: { profileData, contentType },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (error) throw error;
+
+      if (data.success) {
+        if (contentType === 'bio') {
+          setBio(data.content);
+        } else {
+          setCareerGoals(data.content);
+        }
+        
+        toast({
+          title: "Content generated!",
+          description: `AI-generated ${contentType === 'bio' ? 'bio' : 'career goals'} has been added`,
+        });
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (error) {
+      console.error('Generation error:', error);
+      toast({
+        title: "Generation failed",
+        description: `Failed to generate ${contentType === 'bio' ? 'bio' : 'career goals'}`,
+        variant: "destructive",
+      });
+    } finally {
+      isGenerating(false);
+    }
+  };
+
+  const handleNext = () => {
+    if (currentStep < 3) {
+      setCurrentStep(currentStep + 1);
+    } else {
+      handleSubmit();
+    }
+  };
+
+  const handleSubmit = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('No user found');
+
+      // Create profile
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .upsert({
+          user_id: user.id,
+          name,
+          email,
+          bio,
+          career_goals: careerGoals,
+          experience_level: experienceLevel,
+          current_role: currentRole,
+          target_role: targetRole,
+          industry,
+          profile_document_url: uploadedFile ? `${user.id}/profile-${Date.now()}.${uploadedFile.name.split('.').pop()}` : null
+        })
+        .select('id')
+        .single();
+
+      if (profileError) throw profileError;
+
+      // Add skills
+      const skillsData = skills.map(skill => ({
+        profile_id: profile.id,
+        skill_name: skill.name,
+        skill_level: skill.level,
+        is_core_skill: skill.level >= 7
+      }));
+
+      if (skillsData.length > 0) {
+        const { error: skillsError } = await supabase
+          .from('skills')
+          .insert(skillsData);
+
+        if (skillsError) throw skillsError;
+      }
+
+      toast({
+        title: "Profile Created!",
+        description: "Your profile has been created successfully. Analyzing your skills...",
+      });
+
+      setTimeout(() => onComplete(), 2000);
+    } catch (error) {
+      console.error('Submit error:', error);
+      toast({
+        title: "Creation failed",
+        description: "Failed to create profile. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const isStepValid = () => {
+    switch (currentStep) {
+      case 1:
+        return name && email && currentRole;
+      case 2:
+        return experienceLevel && industry && bio;
+      case 3:
+        return skills.length > 0 && careerGoals;
+      default:
+        return false;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-8">
+        <Button variant="ghost" onClick={onBack} className="mb-8">
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Home
+        </Button>
+
+        <div className="max-w-2xl mx-auto">
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-bold mb-4">
+              Create Your <span className="gradient-text">AI-Enhanced Profile</span>
+            </h1>
+            <p className="text-muted-foreground">
+              Tell us about yourself to get personalized skill recommendations and AI-powered insights
+            </p>
+            <div className="flex justify-center mt-6">
+              <div className="flex items-center gap-2">
+                {[1, 2, 3].map((step) => (
+                  <div key={step} className="flex items-center">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
+                      currentStep >= step 
+                        ? "bg-primary text-primary-foreground" 
+                        : "bg-muted text-muted-foreground"
+                    }`}>
+                      {step}
+                    </div>
+                    {step < 3 && (
+                      <div className={`w-8 h-0.5 ${
+                        currentStep > step ? "bg-primary" : "bg-muted"
+                      }`} />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <Card className="shadow-glow">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                {currentStep === 1 && <><User className="h-5 w-5" /> Personal Information</>}
+                {currentStep === 2 && <><Briefcase className="h-5 w-5" /> Professional Background</>}
+                {currentStep === 3 && <><Target className="h-5 w-5" /> Skills & Goals</>}
+              </CardTitle>
+              <CardDescription>
+                {currentStep === 1 && "Let's start with your basic information"}
+                {currentStep === 2 && "Tell us about your professional experience and upload your profile"}
+                {currentStep === 3 && "Add your skills and let AI help generate your career goals"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {currentStep === 1 && (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="name">Full Name</Label>
+                      <Input
+                        id="name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="John Doe"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="john@example.com"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="currentRole">Current Job Title</Label>
+                    <Input
+                      id="currentRole"
+                      value={currentRole}
+                      onChange={(e) => setCurrentRole(e.target.value)}
+                      placeholder="Software Engineer"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="targetRole">Target Role</Label>
+                    <Input
+                      id="targetRole"
+                      value={targetRole}
+                      onChange={(e) => setTargetRole(e.target.value)}
+                      placeholder="Senior Software Engineer"
+                    />
+                  </div>
+                </>
+              )}
+
+              {currentStep === 2 && (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="experienceLevel">Experience Level</Label>
+                      <Select onValueChange={setExperienceLevel}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select experience level" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="entry">Entry Level (0-2 years)</SelectItem>
+                          <SelectItem value="mid">Mid Level (3-5 years)</SelectItem>
+                          <SelectItem value="senior">Senior Level (6-10 years)</SelectItem>
+                          <SelectItem value="executive">Executive (10+ years)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="industry">Industry</Label>
+                      <Select onValueChange={setIndustry}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select your industry" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="technology">Technology</SelectItem>
+                          <SelectItem value="healthcare">Healthcare</SelectItem>
+                          <SelectItem value="finance">Finance</SelectItem>
+                          <SelectItem value="education">Education</SelectItem>
+                          <SelectItem value="marketing">Marketing</SelectItem>
+                          <SelectItem value="consulting">Consulting</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="bio">Professional Bio</Label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => generateContent('bio')}
+                        disabled={isGeneratingBio}
+                        className="flex items-center gap-2"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        {isGeneratingBio ? 'Generating...' : 'AI Generate'}
+                      </Button>
+                    </div>
+                    <Textarea
+                      id="bio"
+                      placeholder="Write a brief professional bio or use AI to generate one..."
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                      className="min-h-[100px]"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Upload Profile Document (Optional)</Label>
+                    <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.doc,.docx,.txt"
+                        onChange={handleFileUpload}
+                        className="hidden"
+                      />
+                      {uploadedFile ? (
+                        <div className="flex items-center justify-center gap-2">
+                          <FileText className="h-5 w-5 text-primary" />
+                          <span className="text-sm">{uploadedFile.name}</span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setUploadedFile(null)}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <Upload className="h-8 w-8 mx-auto text-muted-foreground" />
+                          <div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => fileInputRef.current?.click()}
+                              disabled={isUploading}
+                            >
+                              {isUploading ? 'Uploading...' : 'Upload Resume/CV'}
+                            </Button>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            PDF, DOC, DOCX, or TXT (Max 10MB)
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {currentStep === 3 && (
+                <>
+                  <div className="space-y-4">
+                    <Label>Your Skills</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        value={newSkill}
+                        onChange={(e) => setNewSkill(e.target.value)}
+                        placeholder="Add a skill..."
+                        onKeyPress={(e) => e.key === 'Enter' && handleSkillAdd()}
+                      />
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-muted-foreground">Level:</span>
+                        <div className="w-20">
+                          <Slider
+                            value={[skillLevel]}
+                            onValueChange={(value) => setSkillLevel(value[0])}
+                            max={10}
+                            min={1}
+                            step={1}
+                          />
+                        </div>
+                        <span className="text-sm font-medium w-8">{skillLevel}/10</span>
+                      </div>
+                      <Button type="button" onClick={handleSkillAdd} size="sm">
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {skills.map((skill, index) => (
+                        <Badge key={index} variant="secondary" className="flex items-center gap-2">
+                          {skill.name} ({skill.level}/10)
+                          <X 
+                            className="h-3 w-3 cursor-pointer hover:text-destructive" 
+                            onClick={() => handleSkillRemove(index)}
+                          />
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="careerGoals">Career Goals</Label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => generateContent('career_goals')}
+                        disabled={isGeneratingGoals}
+                        className="flex items-center gap-2"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        {isGeneratingGoals ? 'Generating...' : 'AI Generate'}
+                      </Button>
+                    </div>
+                    <Textarea
+                      id="careerGoals"
+                      placeholder="What are your career aspirations or use AI to generate goals..."
+                      value={careerGoals}
+                      onChange={(e) => setCareerGoals(e.target.value)}
+                      className="min-h-[100px]"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex justify-between pt-6">
+                <Button
+                  variant="outline"
+                  onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
+                  disabled={currentStep === 1}
+                >
+                  Previous
+                </Button>
+                <Button
+                  className="btn-gradient"
+                  onClick={handleNext}
+                  disabled={!isStepValid()}
+                >
+                  {currentStep === 3 ? "Create Profile" : "Next"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};

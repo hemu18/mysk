@@ -3,8 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Navigation } from "@/components/Navigation";
-import { ProfileCreation } from "@/components/ProfileCreation";
-import { SkillsDashboard } from "@/components/SkillsDashboard";
+import { EnhancedProfileCreation } from "@/components/EnhancedProfileCreation";
+import { EnhancedSkillsDashboard } from "@/components/EnhancedSkillsDashboard";
 import { ArrowRight, Brain, Target, TrendingUp, Users, BookOpen, Award } from "lucide-react";
 import heroImage from "@/assets/hero-learning.jpg";
 
@@ -12,11 +12,11 @@ const Index = () => {
   const [currentView, setCurrentView] = useState<'home' | 'profile' | 'dashboard'>('home');
 
   if (currentView === 'profile') {
-    return <ProfileCreation onBack={() => setCurrentView('home')} onComplete={() => setCurrentView('dashboard')} />;
+    return <EnhancedProfileCreation onBack={() => setCurrentView('home')} onComplete={() => setCurrentView('dashboard')} />;
   }
 
   if (currentView === 'dashboard') {
-    return <SkillsDashboard onBack={() => setCurrentView('home')} />;
+    return <EnhancedSkillsDashboard onBack={() => setCurrentView('home')} />;
   }
 
   return (
