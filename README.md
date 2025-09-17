@@ -1,73 +1,187 @@
-# Welcome to your Lovable project
+# SkillForge - AI-Powered Career Development Platform
 
-## Project info
+SkillForge is a comprehensive career development platform that leverages AI to analyze skills, identify market gaps, and provide personalized job recommendations. Built with modern web technologies and powered by OpenAI's GPT-4, it helps professionals optimize their careers through data-driven insights.
 
-**URL**: https://lovable.dev/projects/cc2e211b-7696-453a-a475-3b5471ef72e6
+## 🚀 Key Features
 
-## How can I edit this code?
+- **AI-Powered Skills Analysis** - Comprehensive skill assessment with market demand scoring
+- **Intelligent Job Matching** - Real-time job recommendations based on skills and preferences  
+- **ATS Resume Optimizer** - AI-driven resume analysis and optimization for Applicant Tracking Systems
+- **Interactive Skills Dashboard** - Visual analytics and career insights
+- **Market Intelligence** - Industry trends and salary impact analysis
+- **Profile Enhancement** - AI-generated professional content and recommendations
 
-There are several ways of editing your application.
+## 🏗️ Architecture Overview
 
-**Use Lovable**
+<details>
+<summary>System Architecture Diagram</summary>
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/cc2e211b-7696-453a-a475-3b5471ef72e6) and start prompting.
+```mermaid
+graph TB
+    subgraph "Frontend Layer"
+        UI[React + TypeScript UI]
+        State[React Query State]
+        Router[React Router]
+        Styles[Tailwind CSS + shadcn/ui]
+    end
+    
+    subgraph "Backend Services"
+        API[Supabase Client API]
+        EdgeFunctions[Supabase Edge Functions]
+        DB[(PostgreSQL Database)]
+        Storage[Supabase Storage]
+    end
+    
+    subgraph "External APIs"
+        OpenAI[OpenAI GPT-4]
+        Jobs[JSearch API]
+        RapidAPI[RapidAPI Services]
+    end
+    
+    UI --> API
+    API --> DB
+    EdgeFunctions --> OpenAI
+    EdgeFunctions --> Jobs
+    EdgeFunctions --> RapidAPI
+    EdgeFunctions --> DB
+```
+</details>
 
-Changes made via Lovable will be committed automatically to this repo.
+## 📋 Documentation
 
-**Use your preferred IDE**
+- **[Technology Stack](docs/TECH_STACK.md)** - Comprehensive overview of technologies used
+- **[Architecture Guide](docs/ARCHITECTURE.md)** - System architecture and data flow diagrams  
+- **[Features Documentation](docs/FEATURES.md)** - Detailed feature descriptions and capabilities
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+## 🛠️ Technology Stack
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+### Frontend
+- **React 18.3.1** with TypeScript for type-safe development
+- **Tailwind CSS + shadcn/ui** for modern, accessible components
+- **React Query** for efficient server state management
+- **React Hook Form + Zod** for robust form handling and validation
+- **Recharts** for interactive data visualizations
 
-Follow these steps:
+### Backend & Database
+- **Supabase PostgreSQL** for scalable data storage
+- **Supabase Edge Functions** (Deno runtime) for serverless computing
+- **Row Level Security (RLS)** for secure data access
+- **Supabase Auth** for user authentication and management
+- **Supabase Storage** for secure file handling
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
+### AI & External Integrations
+- **OpenAI GPT-4** for intelligent analysis and content generation
+- **JSearch API** for real-time job market data
+- **RapidAPI** for extended functionality and data sources
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Node.js 18+ and npm (recommended: [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating))
+- Git for version control
+
+### Local Development Setup
+
+```bash
+# 1. Clone the repository
 git clone <YOUR_GIT_URL>
+cd skillforge
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+# 2. Install dependencies
+npm install
 
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+# 3. Start development server
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+### Environment Configuration
+The application uses Supabase for backend services. All necessary environment variables are pre-configured for seamless development.
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## 🌐 Deployment
 
-**Use GitHub Codespaces**
+### Lovable Platform (Recommended)
+1. Visit your [Lovable Project](https://lovable.dev/projects/cc2e211b-7696-453a-a475-3b5471ef72e6)
+2. Click **Share → Publish** for instant deployment
+3. Connect custom domain via **Project → Settings → Domains**
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+### Alternative Deployment Options
+- **Vercel**: Connect your GitHub repository for automatic deployments
+- **Netlify**: Deploy directly from your Git repository
+- **Custom Server**: Build with `npm run build` and serve the `dist` folder
 
-## What technologies are used for this project?
+## 🔧 Development Workflow
 
-This project is built with:
+### Code Editing Options
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+**1. Lovable Platform (AI-Powered)**
+- Visit the [Lovable Project](https://lovable.dev/projects/cc2e211b-7696-453a-a475-3b5471ef72e6)
+- Use AI prompts for intelligent code generation and modifications
+- Changes automatically sync to GitHub
 
-## How can I deploy this project?
+**2. Local IDE Development**
+- Clone repository and work with your preferred IDE
+- Push changes to automatically sync with Lovable
+- Full TypeScript and ESLint support
 
-Simply open [Lovable](https://lovable.dev/projects/cc2e211b-7696-453a-a475-3b5471ef72e6) and click on Share -> Publish.
+**3. GitHub Codespaces**
+- Launch cloud development environment
+- Full VS Code experience in the browser
+- Integrated terminal and debugging tools
 
-## Can I connect a custom domain to my Lovable project?
+## 📊 Features Deep Dive
 
-Yes, you can!
+### Skills Analysis Engine
+- **AI-Powered Extraction**: Automatically identifies skills from resumes and profiles
+- **Market Scoring**: Real-time demand analysis (1-100 scale)
+- **Growth Predictions**: Industry trend analysis and future skill demands
+- **Gap Analysis**: Identifies missing skills for target roles
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+### Job Matching Algorithm
+- **Skills Compatibility**: Matches user skills to job requirements
+- **Location Intelligence**: Geographic and remote work preferences
+- **Experience Filtering**: Seniority-appropriate recommendations
+- **Company Targeting**: Aligns with preferred companies and cultures
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+### ATS Optimization
+- **Compatibility Scoring**: Simulates ATS parsing and scoring
+- **Keyword Analysis**: Industry-specific keyword optimization
+- **Format Validation**: Ensures ATS-friendly document structure
+- **Content Enhancement**: AI-powered improvement suggestions
+
+## 🔒 Security & Privacy
+
+- **Row Level Security**: Database-level access control
+- **JWT Authentication**: Secure session management
+- **API Key Protection**: Encrypted external service integration  
+- **GDPR Compliance**: Privacy-focused data handling
+- **HTTPS Only**: Secure data transmission
+
+## 📈 Performance Features
+
+- **Edge Computing**: Globally distributed functions for low latency
+- **Code Splitting**: Optimized bundle loading
+- **Lazy Loading**: On-demand component rendering
+- **Intelligent Caching**: Reduced API calls and faster responses
+- **Database Optimization**: Indexed queries and connection pooling
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit changes (`git commit -m 'Add amazing feature'`)
+4. Push to branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🆘 Support
+
+- **Documentation**: Check the [docs/](docs/) folder for detailed guides
+- **Issues**: Report bugs via GitHub Issues
+- **Lovable Support**: Use the in-platform help system for AI-related questions
+
+---
+
+**Built with ❤️ using Lovable, React, and AI**
