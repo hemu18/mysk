@@ -287,9 +287,27 @@ export class JobMatchingService {
         return hasRoleMatch && experienceMatch;
       });
 
+      // If user specified preferred/current locations, filter out jobs that don't match those locations (allow remote)
+      const shouldFilterByLocation = Boolean(currentLocation) || (preferredLocations && preferredLocations.length > 0);
+      const locationFilteredJobs = shouldFilterByLocation
+        ? matchingJobs.filter(job => {
+            const jl = job.location.toLowerCase();
+            const curr = currentLocation?.toLowerCase();
+            if (jl.includes('remote')) return true;
+            if (curr && (jl.includes(curr) || (curr.includes('india') && jl.includes('india')))) return true;
+            if (preferredLocations && preferredLocations.length) {
+              for (const pl of preferredLocations) {
+                const pll = pl.toLowerCase();
+                if (jl.includes(pll) || (pll.includes('india') && jl.includes('india'))) return true;
+              }
+            }
+            return false;
+          })
+        : matchingJobs;
+
       // Calculate skills gap
-      const allRequiredSkills = [...new Set(matchingJobs.flatMap(job => job.required_skills))];
-      const allPreferredSkills = [...new Set(matchingJobs.flatMap(job => job.preferred_skills))];
+      const allRequiredSkills = [...new Set(locationFilteredJobs.flatMap(job => job.required_skills))];
+      const allPreferredSkills = [...new Set(locationFilteredJobs.flatMap(job => job.preferred_skills))];
       
       const userSkillsLower = userSkills.map(s => s.toLowerCase());
       const missingSkills = allRequiredSkills.filter(skill => 
@@ -314,7 +332,7 @@ export class JobMatchingService {
         if (jl.includes('remote')) return 60;
         return 0;
       };
-      const sortedJobs = matchingJobs
+      const sortedJobs = locationFilteredJobs
         .slice()
         .sort((a, b) => {
           const la = getLocScore(a);
@@ -325,7 +343,7 @@ export class JobMatchingService {
 
       results.push({
         company,
-        total_openings: companyJobs.length,
+        total_openings: locationFilteredJobs.length,
         matching_roles: sortedJobs,
         skills_gap: {
           missing_skills: missingSkills,
