@@ -209,6 +209,17 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
       return;
     }
 
+    // Check if file type is supported
+    const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
+    if (!allowedTypes.includes(file.type)) {
+      toast({
+        title: "Unsupported file type",
+        description: "Please upload a PDF, DOC, DOCX, or TXT file",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setUploadedFile(file);
     setIsUploading(true);
 
@@ -242,9 +253,19 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
 
     } catch (error) {
       console.error('Upload error:', error);
+      let errorMessage = "Failed to upload profile document";
+      
+      if (error instanceof Error) {
+        if (error.message.includes('storage')) {
+          errorMessage = "Storage error - please try again";
+        } else if (error.message.includes('network')) {
+          errorMessage = "Network error - check your connection and try again";
+        }
+      }
+      
       toast({
         title: "Upload failed",
-        description: "Failed to upload profile document",
+        description: errorMessage,
         variant: "destructive",
       });
       setUploadedFile(null);
@@ -898,7 +919,9 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                         type="file"
                         accept=".pdf,.doc,.docx,.txt"
                         onChange={handleFileUpload}
+                        disabled={isUploading}
                         className="hidden"
+                        capture="environment"
                       />
                       {uploadedFile ? (
                         <div className="flex items-center justify-center gap-2">
@@ -946,6 +969,7 @@ export const EnhancedProfileCreation = ({ onBack, onComplete }: EnhancedProfileC
                               variant="outline"
                               onClick={() => fileInputRef.current?.click()}
                               disabled={isUploading}
+                              className="w-full sm:w-auto touch-manipulation"
                             >
                               {isUploading ? 'Uploading...' : 'Upload Resume/CV'}
                             </Button>

@@ -24,7 +24,7 @@ export const DemoLoginButton = ({ onSuccess }: DemoLoginButtonProps) => {
     try {
       // Create a unique demo email to avoid conflicts
       const timestamp = Date.now();
-      const demoEmail = `demo${timestamp}@skillforge.demo`;
+      const demoEmail = `demo${timestamp}@example.com`;
       const demoPassword = "DemoPass123!";
 
       console.log("Creating demo account with:", demoEmail);
