@@ -1,6 +1,6 @@
 # SkillForge v2: Claude-hosted design
 
-Status: agreed 21 Dec 2026, build not started. This is the starting point for the SkillForge project.
+Status: built and created as a private Claude artifact on 21 Dec 2026. Guardrails and evals are in `GUARDRAILS.md`; what the move saved and cost is in `MIGRATION_LOG.md`. Source is in `v2/` (`v2/README.md` says how to build, test and update it).
 
 ## Decisions
 
@@ -17,7 +17,7 @@ Status: agreed 21 Dec 2026, build not started. This is the starting point for th
 | Part | v1 (today) | v2 |
 | --- | --- | --- |
 | Hosting | Lovable (mysk.lovable.app) | Claude artifact, shared by link |
-| Front end | React, Vite, Tailwind, shadcn | One HTML page (plain JavaScript, Chart.js from cdnjs for charts) |
+| Front end | React, Vite, Tailwind, shadcn | One HTML page, plain JavaScript, charts as simple HTML bars |
 | Sign-in | Supabase Auth | The viewer's Claude account (`user` capability) |
 | Database | Supabase PostgreSQL: `profiles`, `skills`, `skill_analysis`, with row-level security | Claude artifact database (`db` capability), each user's data in a private path |
 | Server code | 4 Supabase Edge Functions (Deno) | None. The page calls Claude directly (`sample` capability) |
@@ -57,12 +57,19 @@ Everything a user saves is private to them: `data/users/{id}/...`, where `{id}` 
 
 | Path | Holds |
 | --- | --- |
-| `data/users/{id}/profile/main` | Profile fields and the AI bio and goals |
-| `data/users/{id}/analyses/{analysisId}` | Skills analysis results, with the level used and date |
-| `data/users/{id}/atsChecks/{checkId}` | ATS results: job title, score, gaps (the job description text is kept short) |
-| `data/users/{id}/savedJobs/{jobId}` | Jobs the user saved, with source link |
+| `data/users/{id}/profile` | Profile fields and resume text |
+| `data/users/{id}/profile/bios/{id}` | Drafted bios and goals |
+| `data/users/{id}/profile/analyses/{id}` | Skills analysis results |
+| `data/users/{id}/profile/atsChecks/{id}` | Resume match results (the job description is kept to 300 characters) |
+| `data/users/{id}/profile/savedJobs/{id}` | Jobs the user saved, with source link |
+| `data/users/{id}/usage` | Today's AI run count (daily cap) |
+| `evals/{runId}` | Live eval runs, readable and writable by the owner only |
+
+Every saved result carries its depth level, the tier that answered and the time.
 
 The database holds 100 MB in total, so store text results only, never files.
+
+**Sharing with others.** Users link their Claude account by signing in to Claude; the app never asks for passwords or keys. On a Pro plan, a person the link is shared with may not have permission to save to the database. The app then keeps their data in their browser only and says so on the Account tab. To let someone save to their account, invite them by email from the Share menu.
 
 ## Guardrails
 
@@ -98,20 +105,21 @@ Prices from Anthropic's pricing page, checked 21 Dec 2026.
 ## Build plan
 
 **Phase 1: skeleton**
-- [ ] `v2/index.html`: layout, sign-in check, profile form saved to the database
-- [ ] Publish as a private Claude artifact and test with the owner's account
+- [x] Layout, account panel, profile form saved to the database
+- [x] Created as a private Claude artifact
 
 **Phase 2: AI features**
-- [ ] Bio and goals, skills analysis, ATS check, each with depth levels and Auto
-- [ ] JSON validation and one retry on the next tier
-- [ ] Dashboard charts
+- [x] Bio and goals, skills analysis, resume match, each with depth levels and Auto
+- [x] JSON validation and one retry on the next tier
+- [x] Skills gaps shown as bars
 
 **Phase 3: job search and export**
-- [ ] Web search for jobs, with source links and a paste fallback
-- [ ] Download the report
+- [x] Web search for jobs, with source-link checks
+- [x] Download the report
 
 **Phase 4: test and launch**
-- [ ] Build the test set and run every level against it
+- [x] Build the test set, guardrail list and unit tests
+- [ ] Run every level against the test set in the Evals tab
 - [ ] Share the link with two or three people for feedback
 - [ ] Update the README and LinkedIn project entry
 
@@ -124,4 +132,4 @@ Prices from Anthropic's pricing page, checked 21 Dec 2026.
 
 ## Starting in the SkillForge project
 
-Open a session in the project with the `hemu18/mysk` repo attached and say: "Read docs/V2_DESIGN.md and start Phase 1."
+Open a session in the project with the `hemu18/mysk` repo attached and say: "Read CLAUDE.md and docs/V2_DESIGN.md, then continue from the first unticked item."
