@@ -1,6 +1,10 @@
 # SkillForge - AI-Powered Career Development Platform
 
-SkillForge is a comprehensive career development platform that leverages AI to analyze skills, identify market gaps, and provide personalized job recommendations. Built with modern web technologies and powered by OpenAI's GPT-4, it helps professionals optimize their careers through data-driven insights.
+SkillForge is a comprehensive career development platform that leverages AI to analyze skills, identify market gaps, and provide personalized job recommendations. Built with modern web technologies and powered by OpenAI's gpt-4o-mini, it helps professionals optimize their careers through data-driven insights.
+
+**Status:** working prototype, built in two days in September 2025 with Lovable as my first AI build. Live demo: https://mysk.lovable.app
+
+**Cost:** a full user journey costs well under one US cent in AI fees. The job-search API, not the AI, is the real cost and quota driver. See the [Cost Analysis](docs/COST_ANALYSIS.md).
 
 ## 🚀 Key Features
 
@@ -33,7 +37,7 @@ graph TB
     end
     
     subgraph "External APIs"
-        OpenAI[OpenAI GPT-4]
+        OpenAI[OpenAI gpt-4o-mini]
         Jobs[JSearch API]
         RapidAPI[RapidAPI Services]
     end
@@ -52,6 +56,7 @@ graph TB
 - **[Technology Stack](docs/TECH_STACK.md)** - Comprehensive overview of technologies used
 - **[Architecture Guide](docs/ARCHITECTURE.md)** - System architecture and data flow diagrams  
 - **[Features Documentation](docs/FEATURES.md)** - Detailed feature descriptions and capabilities
+- **[Cost Analysis](docs/COST_ANALYSIS.md)** - Cost per AI call, the job-search cost driver, and planned optimizations
 
 ## 🛠️ Technology Stack
 
@@ -70,9 +75,16 @@ graph TB
 - **Supabase Storage** for secure file handling
 
 ### AI & External Integrations
-- **OpenAI GPT-4** for intelligent analysis and content generation
+- **OpenAI gpt-4o-mini** for intelligent analysis and content generation
 - **JSearch API** for real-time job market data
 - **RapidAPI** for extended functionality and data sources
+
+## 💡 What I Learned
+
+- **Describing the product well is most of the work.** Lovable turned clear, specific prompts into a working app in two days; vague prompts produced rework.
+- **The AI was the cheap part.** Model calls cost a fraction of a cent; the job-search API, called many times per request, was the real cost and quota risk.
+- **Plan for the AI failing.** The skills and ATS features fall back to a rule-based answer if the model errors or returns invalid JSON, so users still get a result. Profile content doesn't yet, and should.
+- **Structured output needs strict settings.** Asking a model for JSON at a creative temperature leads to parse failures; JSON mode and a low temperature are the fix.
 
 ## 🚀 Getting Started
 

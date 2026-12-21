@@ -45,7 +45,7 @@
 ## External API Integrations
 
 ### AI & Machine Learning
-- **OpenAI GPT-4** - Advanced AI for skills analysis and content generation
+- **OpenAI gpt-4o-mini** - Advanced AI for skills analysis and content generation
 - **Custom AI Prompts** - Tailored prompts for career insights
 
 ### Job Market Data

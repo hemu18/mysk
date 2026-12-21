@@ -27,7 +27,7 @@ graph TB
     end
     
     subgraph "External APIs"
-        OpenAI[OpenAI GPT-4]
+        OpenAI[OpenAI gpt-4o-mini]
         Jobs[JSearch API]
         RapidAPI[RapidAPI Services]
     end
@@ -256,7 +256,7 @@ graph TB
 ## Technology Integration Points
 
 ### AI/ML Integration
-- **OpenAI GPT-4**: Skills analysis, profile generation, ATS optimization
+- **OpenAI gpt-4o-mini**: Skills analysis, profile generation, ATS optimization
 - **Custom Prompts**: Tailored prompts for career-specific insights
 - **Response Processing**: Structured data extraction from AI responses
 

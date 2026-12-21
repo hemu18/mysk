@@ -235,7 +235,7 @@ interface ATSAnalysis {
 ## 10. Integration Capabilities
 
 ### External API Integrations
-- **OpenAI GPT-4**: Advanced AI processing
+- **OpenAI gpt-4o-mini**: Advanced AI processing
 - **JSearch API**: Real-time job market data
 - **RapidAPI Services**: Extended functionality
 - **Document Processing**: File parsing and analysis
