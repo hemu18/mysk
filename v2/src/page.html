@@ -1,176 +1,282 @@
 <title>SkillForge</title>
-<meta name="claude:search" content="SkillForge is a career tool: save your profile and resume, get a skills analysis against target roles, estimate how well your resume matches a job description, and search current job openings with source links. You choose how deep each AI step goes and every result shows which Claude model answered. A clean steel-grey control panel with a large match-score readout, like a resume checker or career coach app.">
+<meta name="claude:search" content="SkillForge is a colourful career tool: save your profile and resume, get a skills analysis against target roles, estimate how well your resume matches a job description, and search current job openings with source links. A guided four-step journey with a purple-to-coral gradient header, coloured cards, a match-score ring and skill chips, like a resume checker or career coach app. You choose how deep each AI step goes and every result shows which Claude model answered.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#23292e);--panel2:light-dark(#eceff1,#1c2125);--ink:light-dark(#0b0c0d,#f1f3f4);--muted:light-dark(#4a535a,#a9b2b8);--line:light-dark(#b9c1c7,#3a4248);--red:#e8251a;--redink:light-dark(#c41c12,#ff6a5f);--ok:light-dark(#1d6b3a,#6fd39a)}
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f5fc,#120f1c);--card:light-dark(#ffffff,#1d1930);--ink:light-dark(#1b1530,#f3f0fb);--muted:light-dark(#625c78,#b3adc8);--line:light-dark(#e5e0f2,#332c4d);
+--hero:linear-gradient(135deg,#6a26d9 0%,#c22fd0 52%,#ec7a52 100%);
+--purple:light-dark(#6d28d9,#b794ff);--purpleT:light-dark(#f1ebff,#2a2147);
+--green:light-dark(#047857,#5fe0b3);--greenT:light-dark(#e3f7ef,#11302a);
+--orange:light-dark(#c2410c,#ffa46b);--orangeT:light-dark(#fff1e6,#382316);
+--blue:light-dark(#1d4ed8,#8cb4ff);--blueT:light-dark(#e8f0ff,#16234a);
+--red:light-dark(#c81e1e,#ff8a8a);--redT:light-dark(#fde8e8,#3d1a1f);
+--amber:light-dark(#a15c00,#ffc65c);--amberT:light-dark(#fff5dc,#3a2c10)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0}
-h1{font-size:clamp(26px,4vw,34px)}h2{font-size:clamp(22px,3vw,28px);margin-bottom:6px}h3{font-size:18px;margin:18px 0 8px}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}h2{font-size:clamp(22px,3vw,28px);font-weight:800}h3{font-size:17px;font-weight:700;margin:0 0 10px}
 p{margin:0 0 10px}small,.muted{color:var(--muted)}
-.band{padding-block:clamp(18px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1240px;margin:0 auto}
-header.band{background:var(--panel);padding-block:18px 0}
-.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:baseline;justify-content:space-between}
-.strip{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
-.strip b{color:var(--ink);font-weight:600}
-nav{display:flex;gap:4px;overflow-x:auto;margin-top:14px}
-nav button{flex:none;border:0;background:transparent;color:var(--ink);font:600 15px Inter,system-ui;padding:12px 14px;min-height:44px;border-bottom:3px solid transparent;cursor:pointer}
-nav button[aria-selected=true]{border-bottom-color:var(--red)}
-nav button:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+/* hero */
+header.band{background:var(--hero);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:84px;position:relative;overflow:hidden}
+header.band::after{content:"";position:absolute;right:-80px;top:-60px;width:340px;height:340px;border-radius:50%;background:rgba(255,255,255,.10)}
+header.band::before{content:"";position:absolute;left:30%;bottom:-140px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.07)}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between;position:relative;z-index:1}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center}
+.logo svg.i{width:28px;height:28px}
+header p{color:rgba(255,255,255,.88);margin:6px 0 0;max-width:46ch}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;position:relative;z-index:1}
+.pill{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:500;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff}
+.pill b{font-weight:700}
+.side{display:flex;gap:6px}
+.side button{border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:600 14px Inter,system-ui;border-radius:999px;padding:9px 14px;min-height:44px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.side button[aria-selected=true]{background:#fff;color:#4c1d95;border-color:#fff}
+/* journey */
+nav.journey{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:12px;margin-top:-62px;position:relative;z-index:2;overflow-x:auto;padding-bottom:6px}
+.step{--c:var(--purple);--t:var(--purpleT);text-align:left;border:0;cursor:pointer;background:var(--card);color:var(--ink);border-radius:16px;padding:16px;box-shadow:0 8px 28px -12px rgba(60,20,120,.35);border-top:5px solid var(--c);min-height:118px;transition:transform .15s}
+.step:hover{transform:translateY(-2px)}
+.step[aria-selected=true]{outline:2px solid var(--c);outline-offset:0}
+.step .ic{width:38px;height:38px;border-radius:11px;background:var(--t);color:var(--c);display:grid;place-items:center;margin-bottom:10px}
+.step b{display:block;font:700 16px "Plus Jakarta Sans",Inter,sans-serif}
+.step small{display:block;font-size:13px;margin-top:2px}
+.step .st{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--t);color:var(--c)}
+.s-skills{--c:var(--green);--t:var(--greenT)}.s-ats{--c:var(--orange);--t:var(--orangeT)}.s-jobs{--c:var(--blue);--t:var(--blueT)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.step:focus-visible,label.btn:focus-within{outline:3px solid var(--purple);outline-offset:2px}
+/* sections */
+main{padding-block:28px 56px}
 section[hidden]{display:none}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 20px}
-label.f{display:grid;gap:4px;font-weight:500;font-size:14px}
-input[type=text],input[type=number],textarea,select{width:100%;font:16px Inter,system-ui;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.head{--c:var(--purple);--t:var(--purpleT);display:flex;gap:14px;align-items:center;background:var(--t);border-radius:16px;padding:18px 20px;margin-bottom:18px}
+.head .ic{width:46px;height:46px;border-radius:13px;background:var(--c);color:var(--card);display:grid;place-items:center;flex:none}
+.head p{margin:4px 0 0;color:var(--muted)}
+#sec-skills .head{--c:var(--green);--t:var(--greenT)}#sec-ats .head{--c:var(--orange);--t:var(--orangeT)}#sec-jobs .head{--c:var(--blue);--t:var(--blueT)}#sec-account .head,#sec-evals .head{--c:var(--muted);--t:var(--card)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.card h3{display:flex;gap:8px;align-items:center}
+.card h3 svg.i{color:var(--purple)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px 16px}
+label.f{display:grid;gap:5px;font-weight:600;font-size:14px}
+input[type=text],input[type=number],textarea,select{width:100%;font:16px Inter,system-ui;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 textarea{min-height:120px;resize:vertical}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:6px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);font:600 15px Inter,system-ui;cursor:pointer}
-.btn.go{background:var(--red);border-color:var(--red);color:#fff}
+.chipin{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-height:46px}
+.chipin input{flex:1 1 120px;border:0!important;background:transparent!important;padding:6px 4px!important;outline:none}
+.chipin:focus-within{outline:3px solid var(--purple);outline-offset:2px}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;padding:4px 6px 4px 11px;border-radius:999px;background:var(--purpleT);color:var(--purple)}
+.tag button{border:0;background:transparent;color:inherit;cursor:pointer;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;padding:0}
+.tag button svg.i{width:14px;height:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,system-ui;cursor:pointer;text-decoration:none}
+.btn.go{background:var(--hero);border:0;color:#fff;box-shadow:0 8px 22px -10px rgba(106,38,217,.7)}
+.btn.danger{color:var(--red);border-color:var(--red)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
-fieldset.levels{border:0;padding:0;margin:16px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}
-fieldset.levels legend{font-weight:600;font-size:14px;margin-bottom:6px;padding:0}
-.lvl{display:block;cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel2)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+/* level picker */
+fieldset.levels{border:0;padding:0;margin:18px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+fieldset.levels legend{font-weight:700;font-size:14px;margin-bottom:8px;padding:0}
+.lvl{--c:var(--purple);--t:var(--purpleT);display:block;cursor:pointer;border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--card);position:relative}
 .lvl input{position:absolute;opacity:0}
-.lvl:has(input:checked){border:2px solid var(--red);padding:9px 11px}
-.lvl:has(input:focus-visible){outline:2px solid var(--red);outline-offset:2px}
-.lvl b{display:block;font-size:14px}.lvl small{display:block;font-size:13px;line-height:1.35;margin-top:2px}
-.lvl.off{opacity:.55;cursor:not-allowed}
+.lvl .ic{width:32px;height:32px;border-radius:10px;background:var(--t);color:var(--c);display:grid;place-items:center;margin-bottom:8px}
+.lvl:has(input:checked){border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,var(--hero) border-box}
+.lvl:has(input:focus-visible){outline:3px solid var(--purple);outline-offset:2px}
+.lvl b{display:block;font-size:14px}.lvl small{display:block;font-size:12.5px;line-height:1.35;margin-top:3px}
+.lvl.l-quick{--c:var(--blue);--t:var(--blueT)}.lvl.l-detailed{--c:var(--green);--t:var(--greenT)}.lvl.l-expert{--c:var(--orange);--t:var(--orangeT)}
+.later{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:10px;font-size:13px;color:var(--muted)}
+.later svg.i{width:16px;height:16px}
+.soon{border:1px dashed var(--line);border-radius:999px;padding:3px 10px;opacity:.75;cursor:not-allowed}
 .note{font-size:13px;color:var(--muted);margin-top:8px}
-.warn{border-left:3px solid var(--red);padding:8px 12px;background:var(--panel2);margin-top:12px;font-size:14px}
-.out{margin-top:22px}
-.meta{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px;margin-top:14px}
-.readout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;align-items:start}
-@media(max-width:700px){.readout{grid-template-columns:minmax(0,1fr)}}
-.score{background:var(--panel);border-radius:8px;padding:20px}
-.score .n{font:700 clamp(64px,12vw,112px)/1 "Inter Tight",Inter,sans-serif}
-.score .of{font-size:22px;color:var(--muted)}
-.meter{height:10px;background:var(--panel2);border-radius:5px;overflow:hidden;margin-top:12px}
-.meter i{display:block;height:100%;background:var(--red)}
+.warn{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;background:var(--amberT);color:var(--ink);margin-top:12px;font-size:14px}
+.warn svg.i{color:var(--amber)}
+.ok{background:var(--greenT)}.ok svg.i{color:var(--green)}
+.out{margin-top:20px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);margin-top:14px}
+.meta span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.empty{text-align:center;padding:28px 16px;border:2px dashed var(--line);border-radius:16px;color:var(--muted)}
+.empty .ic{width:54px;height:54px;border-radius:50%;margin:0 auto 10px;display:grid;place-items:center;background:var(--purpleT);color:var(--purple)}
+/* resume match */
+.readout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:18px;align-items:start}
+@media(max-width:720px){.readout{grid-template-columns:minmax(0,1fr)}}
+.score{text-align:center;background:var(--orangeT);border-radius:16px;padding:22px}
+.ring{--v:0;--rc:var(--orange);width:min(200px,60vw);aspect-ratio:1;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:conic-gradient(var(--rc) calc(var(--v)*1%),var(--line) 0)}
+.ring div{width:78%;aspect-ratio:1;border-radius:50%;background:var(--card);display:grid;place-items:center;align-content:center}
+.ring b{font:800 clamp(48px,9vw,64px)/1 "Plus Jakarta Sans",Inter,sans-serif}
+.ring small{font-size:13px}
+.band-lbl{display:inline-block;margin-top:12px;font-weight:700;font-size:14px;padding:5px 12px;border-radius:999px;background:var(--card)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{font-size:13px;padding:4px 10px;border-radius:14px;border:1px solid var(--line)}
-.chip.miss{border-color:var(--red);color:var(--redink)}
+.chip{display:inline-flex;gap:5px;align-items:center;font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px;background:var(--greenT);color:var(--green)}
+.chip svg.i{width:14px;height:14px}
+.chip.miss{background:var(--redT);color:var(--red)}
+.rw{border-left:4px solid var(--orange);background:var(--bg);border-radius:0 12px 12px 0;padding:10px 14px;margin:8px 0}
+.rw s{color:var(--muted)}
+/* skills */
+.gap{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card)}
+.gap .top2{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pri{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
+.pri.high{background:var(--redT);color:var(--red)}.pri.medium{background:var(--amberT);color:var(--amber)}.pri.low{background:var(--blueT);color:var(--blue)}
+.meter{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;border-radius:4px}
+ol.path{list-style:none;margin:0;padding:0;counter-reset:p}
+ol.path li{counter-increment:p;position:relative;padding:0 0 14px 46px}
+ol.path li::before{content:counter(p);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--greenT);color:var(--green);font-weight:800;display:grid;place-items:center}
+/* jobs */
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+.av{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font:800 18px "Plus Jakarta Sans",sans-serif;grid-row:span 3}
+.job b{font-size:15px}.job .acts{grid-column:2;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.job .acts .btn{min-height:40px;padding:8px 12px;font-size:14px}
+.loc{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--muted)}.loc svg.i{width:14px;height:14px}
+/* account + evals */
+.kv{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:10px 16px;font-size:15px;margin:0}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.confirm{border:2px solid var(--red);border-radius:14px;padding:14px;margin-top:12px;background:var(--card)}
 ul.list{margin:0;padding-left:18px}ul.list li{margin:6px 0}
-.bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:10px;align-items:center;margin:6px 0;font-size:14px}
-.bar span i{display:block;height:8px;border-radius:4px;background:var(--red)}
-.job{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}
-.job a{color:var(--ink);font-weight:600}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
-.pass{color:var(--ok);font-weight:600}.fail{color:var(--redink);font-weight:600}
-.kv{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr);gap:8px 16px;font-size:15px}
-.kv dt{color:var(--muted)}.kv dd{margin:0}
-.confirm{border:2px solid var(--red);border-radius:8px;padding:14px;margin-top:12px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.kv{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.pass{color:var(--green);font-weight:700}.fail{color:var(--red);font-weight:700}
+@media(max-width:600px){nav.journey{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.step{min-height:0;padding:12px}.step small:not(.st){display:none}.step .ic{width:32px;height:32px;margin-bottom:6px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.kv{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.step:hover{transform:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 
 <header class="band"><div class="wrap">
   <div class="top">
-    <div><h1>SkillForge</h1><small>Your career, analysed by Claude. Every result says which model answered.</small></div>
-    <div class="strip" aria-live="polite">
-      <span>Claude: <b id="st-claude">connecting…</b></span>
-      <span>Runs left today: <b id="st-runs">–</b></span>
-      <span>Saved: <b id="st-store">–</b></span>
+    <div class="brand"><div class="logo"><i data-icon="sparkles"></i></div><div><h1>SkillForge</h1></div></div>
+    <div class="side" role="tablist" aria-label="More">
+      <button role="tab" id="tab-account" data-tab="account" aria-selected="false"><i data-icon="shield"></i>Account</button>
+      <button role="tab" id="tab-evals" data-tab="evals" aria-selected="false" hidden><i data-icon="check"></i>Evals</button>
     </div>
   </div>
-  <nav role="tablist" aria-label="Sections">
-    <button role="tab" id="tab-profile" data-tab="profile" aria-selected="true">Profile</button>
-    <button role="tab" id="tab-skills" data-tab="skills" aria-selected="false">Skills</button>
-    <button role="tab" id="tab-ats" data-tab="ats" aria-selected="false">Resume match</button>
-    <button role="tab" id="tab-jobs" data-tab="jobs" aria-selected="false">Jobs</button>
-    <button role="tab" id="tab-account" data-tab="account" aria-selected="false">Account</button>
-    <button role="tab" id="tab-evals" data-tab="evals" aria-selected="false" hidden>Evals</button>
-  </nav>
+  <p style="position:relative;z-index:1">Your career, analysed by Claude in four steps. You choose how deep each step goes, and every result shows which model answered.</p>
+  <div class="pills" aria-live="polite">
+    <span class="pill"><i data-icon="bolt"></i>Claude: <b id="st-claude">connecting…</b></span>
+    <span class="pill"><i data-icon="chart"></i>Runs left today: <b id="st-runs">–</b></span>
+    <span class="pill"><i data-icon="shield"></i>Saved <b id="st-store">–</b></span>
+  </div>
 </div></header>
 
-<main>
-<section class="band" id="sec-profile"><div class="wrap">
-  <h2>Your profile</h2>
-  <p class="muted">Used for every analysis. Only you can see it. SkillForge never asks for age, gender, religion, marital status or nationality.</p>
-  <form id="f-profile" class="grid">
-    <label class="f">Name<input type="text" id="p-name" autocomplete="name"></label>
-    <label class="f">Current role<input type="text" id="p-role"></label>
-    <label class="f">Years of experience<input type="number" id="p-years" min="0" max="60"></label>
-    <label class="f">Skills (comma separated)<input type="text" id="p-skills"></label>
-    <label class="f">Target roles (comma separated)<input type="text" id="p-targets"></label>
-    <label class="f">Target companies (optional)<input type="text" id="p-companies"></label>
-    <label class="f">Preferred locations<input type="text" id="p-locations"></label>
-    <label class="f">Career goals (up to 1,000 characters)<textarea id="p-goals" maxlength="1000" style="min-height:80px"></textarea></label>
-  </form>
-  <h3>Resume</h3>
-  <label class="f">Paste your resume text (up to 20,000 characters)<textarea id="p-resume" style="min-height:180px"></textarea></label>
-  <div class="row"><label class="btn" for="p-pdf">Read text from a PDF</label><input type="file" id="p-pdf" accept="application/pdf" hidden><small>The PDF is read in your browser and never uploaded or stored. Only its text is kept.</small></div>
-  <div class="row"><button class="btn go" id="b-save" type="button">Save profile</button><span id="save-msg" class="note" aria-live="polite"></span></div>
+<div class="band"><div class="wrap">
+  <nav class="journey" role="tablist" aria-label="Your journey">
+    <button class="step" role="tab" id="tab-profile" data-tab="profile" aria-selected="true"><span class="ic"><i data-icon="user"></i></span><b>1. Profile</b><small>Who you are and where you're heading</small><span class="st" id="js-profile">Start here</span></button>
+    <button class="step s-skills" role="tab" id="tab-skills" data-tab="skills" aria-selected="false"><span class="ic"><i data-icon="chart"></i></span><b>2. Skills</b><small>Strengths, gaps, what to learn</small><span class="st" id="js-skills">Next</span></button>
+    <button class="step s-ats" role="tab" id="tab-ats" data-tab="ats" aria-selected="false"><span class="ic"><i data-icon="file"></i></span><b>3. Resume match</b><small>How well you fit a job</small><span class="st" id="js-ats">Next</span></button>
+    <button class="step s-jobs" role="tab" id="tab-jobs" data-tab="jobs" aria-selected="false"><span class="ic"><i data-icon="search"></i></span><b>4. Jobs</b><small>Live openings with sources</small><span class="st" id="js-jobs">Next</span></button>
+  </nav>
+</div></div>
 
-  <h3>Bio and career goals</h3>
-  <p class="muted">Claude drafts a short bio and goals from your profile.</p>
-  <div id="lv-bio"></div>
-  <div class="row"><button class="btn go ai" id="b-bio" type="button">Draft my bio</button><button class="btn stop" type="button" hidden>Stop</button></div>
-  <div class="out" id="o-bio" aria-live="polite"></div>
-</div></section>
-
-<section class="band" id="sec-skills" hidden><div class="wrap">
-  <h2>Skills analysis</h2>
-  <p class="muted">Strengths, gaps and what to learn next, against your target roles. A strength is shown only if it appears in your profile or resume.</p>
-  <div id="lv-skills"></div>
-  <div class="row"><button class="btn go ai" id="b-skills" type="button">Analyse my skills</button><button class="btn stop" type="button" hidden>Stop</button></div>
-  <div class="out" id="o-skills" aria-live="polite"></div>
-</div></section>
-
-<section class="band" id="sec-ats" hidden><div class="wrap">
-  <h2>Resume match</h2>
-  <p class="muted">An estimate of how well your saved resume matches a job description. It is not a real applicant tracking system's score and does not predict hiring.</p>
-  <label class="f">Job description (up to 10,000 characters)<textarea id="a-jd" style="min-height:160px"></textarea></label>
-  <div id="lv-ats"></div>
-  <div class="row"><button class="btn go ai" id="b-ats" type="button">Check my resume</button><button class="btn stop" type="button" hidden>Stop</button></div>
-  <div class="out" id="o-ats" aria-live="polite"></div>
-</div></section>
-
-<section class="band" id="sec-jobs" hidden><div class="wrap">
-  <h2>Job search</h2>
-  <p class="muted">Claude searches the web for current openings. Only roles, companies and locations are sent; your resume never is. A job is shown only if its link comes from a site the search returned.</p>
-  <div class="grid">
-    <label class="f">Roles<input type="text" id="j-roles"></label>
-    <label class="f">Companies (optional)<input type="text" id="j-companies"></label>
-    <label class="f">Locations<input type="text" id="j-locations"></label>
+<main class="band"><div class="wrap">
+<section id="sec-profile">
+  <div class="head"><span class="ic"><i data-icon="user"></i></span><div><h2>Your profile</h2><p>Used for every analysis. Only you can see it. SkillForge never asks for age, gender, religion, marital status or nationality.</p></div></div>
+  <div class="cards">
+    <div class="card"><h3><i data-icon="user"></i>About you</h3>
+      <div class="grid2">
+        <label class="f">Name<input type="text" id="p-name" autocomplete="name"></label>
+        <label class="f">Current role<input type="text" id="p-role"></label>
+        <label class="f">Years of experience<input type="number" id="p-years" min="0" max="60"></label>
+      </div>
+    </div>
+    <div class="card"><h3><i data-icon="briefcase"></i>Skills and targets</h3>
+      <label class="f" for="p-skills-in">Skills <small>(press Enter after each)</small></label><div class="chipin" id="p-skills" data-chips></div>
+      <label class="f" for="p-targets-in" style="margin-top:12px">Target roles</label><div class="chipin" id="p-targets" data-chips></div>
+      <div class="grid2" style="margin-top:12px">
+        <label class="f">Target companies (optional)<input type="text" id="p-companies" placeholder="Comma separated"></label>
+        <label class="f">Preferred locations<input type="text" id="p-locations" placeholder="Comma separated"></label>
+      </div>
+    </div>
+    <div class="card"><h3><i data-icon="target"></i>Career goals</h3>
+      <label class="f">What do you want next? <small>(up to 1,000 characters)</small><textarea id="p-goals" maxlength="1000" style="min-height:96px"></textarea></label>
+    </div>
+    <div class="card"><h3><i data-icon="file"></i>Resume</h3>
+      <label class="f">Paste your resume text <small>(up to 20,000 characters)</small><textarea id="p-resume" style="min-height:150px"></textarea></label>
+      <div class="row" style="margin-top:10px"><label class="btn" for="p-pdf"><i data-icon="upload"></i>Read text from a PDF</label><input type="file" id="p-pdf" accept="application/pdf" hidden></div>
+      <p class="note">The PDF is read in your browser and never uploaded or stored. Only its text is kept.</p>
+    </div>
   </div>
-  <div class="row"><button class="btn go ai" id="b-jobs" type="button">Search jobs</button><button class="btn stop" type="button" hidden>Stop</button></div>
+  <div class="row"><button class="btn go" id="b-save" type="button"><i data-icon="check"></i>Save profile</button><span id="save-msg" class="note" aria-live="polite"></span></div>
+
+  <div class="card" style="margin-top:22px"><h3><i data-icon="sparkles"></i>Bio and career goals</h3>
+    <p class="muted">Claude drafts a short bio and goals from your profile.</p>
+    <div id="lv-bio"></div>
+    <div class="row"><button class="btn go ai" id="b-bio" type="button"><i data-icon="sparkles"></i>Draft my bio</button><button class="btn stop" type="button" hidden>Stop</button></div>
+    <div class="out" id="o-bio" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="sec-skills" hidden>
+  <div class="head"><span class="ic"><i data-icon="chart"></i></span><div><h2>Skills analysis</h2><p>Strengths, gaps and what to learn next, against your target roles. A strength is shown only if it appears in your profile or resume.</p></div></div>
+  <div class="card">
+    <div id="lv-skills"></div>
+    <div class="row"><button class="btn go ai" id="b-skills" type="button"><i data-icon="chart"></i>Analyse my skills</button><button class="btn stop" type="button" hidden>Stop</button></div>
+  </div>
+  <div class="out" id="o-skills" aria-live="polite"></div>
+</section>
+
+<section id="sec-ats" hidden>
+  <div class="head"><span class="ic"><i data-icon="file"></i></span><div><h2>Resume match</h2><p>An estimate of how well your saved resume matches a job description. It is not a real applicant tracking system's score and does not predict hiring.</p></div></div>
+  <div class="card">
+    <label class="f">Job description <small>(up to 10,000 characters)</small><textarea id="a-jd" style="min-height:150px"></textarea></label>
+    <div id="lv-ats"></div>
+    <div class="row"><button class="btn go ai" id="b-ats" type="button"><i data-icon="file"></i>Check my resume</button><button class="btn stop" type="button" hidden>Stop</button></div>
+  </div>
+  <div class="out" id="o-ats" aria-live="polite"></div>
+</section>
+
+<section id="sec-jobs" hidden>
+  <div class="head"><span class="ic"><i data-icon="search"></i></span><div><h2>Job search</h2><p>Claude searches the web for current openings. Only roles, companies and locations are sent; your resume never is. A job is shown only if its link comes from a site the search returned.</p></div></div>
+  <div class="card">
+    <div class="grid2">
+      <label class="f">Roles<input type="text" id="j-roles" placeholder="Comma separated"></label>
+      <label class="f">Companies (optional)<input type="text" id="j-companies" placeholder="Comma separated"></label>
+      <label class="f">Locations<input type="text" id="j-locations" placeholder="Comma separated"></label>
+    </div>
+    <div class="row"><button class="btn go ai" id="b-jobs" type="button"><i data-icon="search"></i>Search jobs</button><button class="btn stop" type="button" hidden>Stop</button></div>
+  </div>
   <div class="out" id="o-jobs" aria-live="polite"></div>
-  <h3>Saved jobs</h3>
-  <div id="o-saved"><p class="muted">No saved jobs yet.</p></div>
-</div></section>
+  <h3 style="margin-top:26px"><i data-icon="star"></i> Saved jobs</h3>
+  <div id="o-saved"></div>
+</section>
 
-<section class="band" id="sec-account" hidden><div class="wrap">
-  <h2>Your account</h2>
-  <p>SkillForge uses the Claude account you're signed in with. There is nothing to type in: no passwords, no API keys. The first time you run an AI step, Claude asks whether to allow SkillForge, and every AI step uses your own Claude usage.</p>
-  <dl class="kv" id="acct"></dl>
-  <div class="row"><button class="btn" id="b-allow" type="button" hidden>Allow Claude now</button><button class="btn" id="b-report" type="button">Download my report</button><button class="btn" id="b-delete" type="button">Delete all my data</button></div>
-  <div id="o-account" aria-live="polite"></div>
-  <h3>What SkillForge will not do</h3>
-  <ul class="list">
-    <li>Give salary figures, or promise interviews or offers.</li>
-    <li>Answer questions unrelated to careers.</li>
-    <li>Invent jobs, skills or experience.</li>
-    <li>Use more than <span id="cap-n">20</span> AI runs a day for you.</li>
-    <li>Use any model other than Claude. Other providers are listed as "coming later".</li>
-  </ul>
-</div></section>
+<section id="sec-account" hidden>
+  <div class="head"><span class="ic"><i data-icon="shield"></i></span><div><h2>Your account</h2><p>SkillForge uses the Claude account you're signed in with. There's nothing to type in: no passwords and no API keys. The first time you run an AI step, Claude asks whether to allow SkillForge, and every AI step uses your own Claude usage.</p></div></div>
+  <div class="cards">
+    <div class="card"><h3><i data-icon="user"></i>Linked account</h3><dl class="kv" id="acct"></dl><div class="row"><button class="btn" id="b-allow" type="button" hidden>Allow Claude now</button></div></div>
+    <div class="card"><h3><i data-icon="download"></i>Your data</h3>
+      <p class="muted">Saved results are deleted after 90 days, because skills and job requirements change. Your profile stays until you delete it.</p>
+      <div class="row">
+        <button class="btn" id="b-report" type="button"><i data-icon="file"></i>Download my report</button>
+        <button class="btn" id="b-export" type="button"><i data-icon="download"></i>Export my data</button>
+        <label class="btn" for="i-import"><i data-icon="upload"></i>Import my data</label><input type="file" id="i-import" accept="application/json,.json" hidden>
+        <button class="btn danger" id="b-delete" type="button"><i data-icon="trash"></i>Delete all my data</button>
+      </div>
+      <div id="o-account" aria-live="polite"></div>
+    </div>
+    <div class="card"><h3><i data-icon="shield"></i>What SkillForge will not do</h3>
+      <ul class="list">
+        <li>Give salary figures, or promise interviews or offers.</li>
+        <li>Answer questions unrelated to careers.</li>
+        <li>Invent jobs, skills or experience.</li>
+        <li>Use more than <span id="cap-n">20</span> AI runs a day for you.</li>
+        <li>Let anything export your data except your own click.</li>
+        <li>Use any model other than Claude. Other providers are listed as "coming later".</li>
+      </ul>
+    </div>
+  </div>
+</section>
 
-<section class="band" id="sec-evals" hidden><div class="wrap">
-  <h2>Evals</h2>
-  <p class="muted">Owner only. Runs the 12-case test set through the real prompts and checks every answer against the guardrails. About 18 calls, on your own Claude usage. Eval runs don't count toward the daily cap.</p>
-  <label class="f" style="max-width:320px">Level to test<select id="e-level"></select></label>
-  <div class="row"><button class="btn go" id="b-evals" type="button">Run the test set</button><button class="btn stop" id="b-evals-stop" type="button" hidden>Stop</button><span id="e-progress" class="note" aria-live="polite"></span></div>
-  <div class="out" id="o-evals"></div>
-  <h3>Earlier runs</h3>
+<section id="sec-evals" hidden>
+  <div class="head"><span class="ic"><i data-icon="check"></i></span><div><h2>Evals</h2><p>Owner only. Runs the 12-case test set through the real prompts and checks every answer against the guardrails. About 18 calls, on your own Claude usage. Eval runs don't count toward the daily cap.</p></div></div>
+  <div class="card">
+    <label class="f" style="max-width:320px">Level to test<select id="e-level"></select></label>
+    <div class="row"><button class="btn go" id="b-evals" type="button"><i data-icon="check"></i>Run the test set</button><button class="btn stop" id="b-evals-stop" type="button" hidden>Stop</button><span id="e-progress" class="note" aria-live="polite"></span></div>
+    <div class="out" id="o-evals"></div>
+  </div>
+  <h3 style="margin-top:22px">Earlier runs</h3>
   <div id="o-evhist"><p class="muted">No runs saved yet.</p></div>
-</div></section>
-</main>
+</section>
+</div></main>
 
 <script>/*CORE*/</script>
 <script>/*APP*/</script>

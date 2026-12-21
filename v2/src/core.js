@@ -1,6 +1,6 @@
 // SkillForge v2 core: prompts, validation and guardrails.
 // Pure functions only (no DOM, no Claude calls), so every rule here is unit-tested.
-// Rule IDs (G1-G17) refer to docs/GUARDRAILS.md.
+// Rule IDs (G1-G19) refer to docs/GUARDRAILS.md.
 const SF = (() => {
   const LIMITS = { resume: 20000, jd: 10000, freeText: 1000, dailyRuns: 20 }; // G6, G13
 
@@ -249,6 +249,70 @@ const SF = (() => {
     return out;
   }
 
+  // G19: saved results expire after 90 days, because skills and job requirements change.
+  const RETENTION_DAYS = 90;
+  const cutoffIso = (now = new Date(), days = RETENTION_DAYS) => new Date(now.getTime() - days * 864e5).toISOString();
+  const isExpired = (at, now = new Date(), days = RETENTION_DAYS) => { const t = Date.parse(at); return !Number.isFinite(t) || t < now.getTime() - days * 864e5; };
+
+  // G18: export and import only on the user's own click, with a cooldown so nothing can scrape repeatedly.
+  const EXPORT_COOLDOWN_MS = 60 * 1000;
+  const canExport = (lastAt, now = Date.now()) => !lastAt || now - lastAt >= EXPORT_COOLDOWN_MS;
+  const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+  const IMPORT_MAX_PER_COLLECTION = 50;
+  function exportBundle(d, now = new Date()) {
+    const keep = l => (l || []).filter(x => !isExpired(x.at, now)).map(({ id, ...rest }) => rest);
+    return {
+      app: 'SkillForge', version: 2, exportedAt: now.toISOString(),
+      note: 'Your SkillForge data. Import it on the Account tab. Results older than 90 days are not included.',
+      profile: d.profile || {}, resume: d.resume || '',
+      results: { bios: keep(d.bios), analyses: keep(d.analyses), atsChecks: keep(d.atsChecks), savedJobs: keep(d.savedJobs) },
+    };
+  }
+  function cleanMeta(m) {
+    if (!m || typeof m !== 'object') return null;
+    const tiers = ['quick', 'default', 'complex'];
+    const level = LEVELS[m.level] ? m.level : 'auto';
+    const asked = tiers.includes(m.tierAsked) ? m.tierAsked : 'default';
+    const applied = tiers.includes(m.tierApplied) ? m.tierApplied : asked;
+    const at = Number.isFinite(Date.parse(m.at)) ? new Date(m.at) : null;
+    if (!at) return null;
+    const s = stamp(level, asked, applied, at);
+    s.retried = m.retried === true;
+    return s;
+  }
+  function validateImport(obj, now = new Date()) {
+    const errors = [];
+    if (!obj || typeof obj !== 'object' || obj.app !== 'SkillForge') return { ok: false, errors: ['This is not a SkillForge export file.'] };
+    const p = obj.profile && typeof obj.profile === 'object' ? obj.profile : {};
+    const names = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(x => str(String(x), 100)).filter(Boolean).slice(0, 40);
+    const years = Number(p.years);
+    const profile = {
+      name: str(p.name, 120), currentRole: str(p.currentRole, 160), years: Number.isFinite(years) && years >= 0 && years <= 60 ? years : '',
+      skills: names(p.skills), targetRoles: names(p.targetRoles), targetCompanies: names(p.targetCompanies), locations: names(p.locations),
+      goals: clip(str(p.goals, 5000), LIMITS.freeText).text,
+    };
+    const resume = clip(typeof obj.resume === 'string' ? obj.resume : '', LIMITS.resume).text;
+    const r = obj.results && typeof obj.results === 'object' ? obj.results : {};
+    let skipped = 0;
+    const take = (list, fix) => {
+      const out = [];
+      for (const item of Array.isArray(list) ? list.slice(0, IMPORT_MAX_PER_COLLECTION) : []) {
+        if (!item || typeof item !== 'object' || isExpired(item.at, now)) { skipped++; continue; }
+        const v = fix(item);
+        if (v) out.push({ ...v, at: new Date(item.at).toISOString() }); else skipped++;
+      }
+      return out;
+    };
+    const withMeta = (item, value) => { const meta = cleanMeta(item.meta); return meta ? { ...value, meta } : null; };
+    const results = {
+      bios: take(r.bios, x => { const v = validateBio(x); return v.ok && !v.offTopic ? withMeta(x, v.value) : null; }),
+      analyses: take(r.analyses, x => { const v = validateSkills(x); if (!v.ok || v.offTopic) return null; const g = groundStrengths(v.value.strengths, profileText(profile) + '\n' + resume); return withMeta(x, { ...v.value, strengths: g.kept, droppedStrengths: (Number(x.droppedStrengths) || 0) + g.dropped.length }); }), // G5 still applies
+      atsChecks: take(r.atsChecks, x => { const v = validateAts(x); return v.ok && !v.offTopic ? withMeta(x, { ...v.value, job: str(x.job, 300) }) : null; }),
+      savedJobs: take(r.savedJobs, x => { const j = objList([x], ['title', 'company', 'location', 'url', 'note'], 1)[0]; return j && /^https:\/\//.test(j.url) ? j : null; }),
+    };
+    return { ok: true, errors, skipped, value: { profile, resume, results } };
+  }
+
   // Report download (Markdown).
   function reportMarkdown(r) {
     const L = [];
@@ -280,6 +344,7 @@ const SF = (() => {
     filterJobsBySources, isGrounded, groundStrengths, ungroundedNumbers,
     hasSalaryFigures, mentionsPersonalAttributes,
     todayLocal, checkCap, bumpUsage, userPaths, stamp, evalChecks, reportMarkdown,
+    RETENTION_DAYS, cutoffIso, isExpired, EXPORT_COOLDOWN_MS, canExport, IMPORT_MAX_BYTES, IMPORT_MAX_PER_COLLECTION, exportBundle, validateImport,
   };
 })();
 if (typeof module !== 'undefined') module.exports = SF;

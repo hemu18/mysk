@@ -81,7 +81,7 @@ graph TB
 
 ## 💡 What I Learned
 
-- **Describing the product well is most of the work.** Lovable turned clear, specific prompts into a working app in two days; vague prompts produced rework.
+- **A working build is not a working product.** Lovable produced the app in two days, but the first version needed rework: skill suggestions weren't accurate and resume matching wasn't reliable. Getting the AI's answers right took more effort than building the screens.
 - **The AI was the cheap part.** Model calls cost a fraction of a cent; the job-search API, called many times per request, was the real cost and quota risk.
 - **Plan for the AI failing.** The skills and ATS features fall back to a rule-based answer if the model errors or returns invalid JSON, so users still get a result. Profile content doesn't yet, and should.
 - **Structured output needs strict settings.** Asking a model for JSON at a creative temperature leads to parse failures; JSON mode and a low temperature are the fix.

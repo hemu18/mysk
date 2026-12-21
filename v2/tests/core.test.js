@@ -188,3 +188,56 @@ test('The report labels the score as an estimate', () => {
   assert.match(md, /estimate, not a real ATS score/);
   assert.match(md, /Auto \(recommended\)/);
 });
+
+test('G19 results expire after 90 days', () => {
+  const now = new Date('2026-12-21T00:00:00Z');
+  assert.equal(SF.RETENTION_DAYS, 90);
+  assert.equal(SF.isExpired('2026-10-01T00:00:00Z', now), false);
+  assert.equal(SF.isExpired('2026-09-21T00:00:00Z', now), true);
+  assert.equal(SF.isExpired('not a date', now), true);
+  assert.equal(SF.cutoffIso(now), '2026-09-22T00:00:00.000Z');
+});
+
+test('G18 export is user-paced and leaves out usage, evals and expired results', () => {
+  assert.equal(SF.canExport(null), true);
+  assert.equal(SF.canExport(1000, 1000 + 30 * 1000), false);
+  assert.equal(SF.canExport(1000, 1000 + 61 * 1000), true);
+  const now = new Date('2026-12-21T00:00:00Z');
+  const b = SF.exportBundle({ profile, resume, usage: { count: 5 }, evals: [1], analyses: [{ id: 'a', at: '2026-12-01T00:00:00Z', strengths: [] }, { id: 'b', at: '2026-01-01T00:00:00Z' }] }, now);
+  assert.equal(b.app, 'SkillForge');
+  assert.equal(b.results.analyses.length, 1);
+  assert.equal(b.results.analyses[0].id, undefined);
+  assert.equal('usage' in b, false);
+  assert.equal('evals' in b, false);
+});
+
+test('G18 import accepts only SkillForge files and cleans everything it keeps', () => {
+  const now = new Date('2026-12-21T00:00:00Z');
+  assert.equal(SF.validateImport({ hello: 1 }, now).ok, false);
+  const meta = { level: 'expert', tierAsked: 'complex', tierApplied: 'complex', at: '2026-12-10T00:00:00Z' };
+  const file = {
+    app: 'SkillForge', profile: { ...profile, password: 'x', years: 999, goals: 'g'.repeat(5000) }, resume, extra: 'ignored',
+    results: {
+      atsChecks: [
+        { score: 72, summary: 'ok', matchedKeywords: ['SQL'], missingKeywords: [], at: '2026-12-10T00:00:00Z', meta, script: '<script>' },
+        { score: 500, summary: 'bad', at: '2026-12-10T00:00:00Z', meta },
+        { score: 60, summary: 'old', at: '2025-01-01T00:00:00Z', meta },
+      ],
+      analyses: [{ strengths: [{ skill: 'SQL', evidence: 'x' }, { skill: 'Kubernetes', evidence: 'y' }], gaps: [], at: '2026-12-10T00:00:00Z', meta }],
+      savedJobs: [{ title: 'GPM', company: 'X', url: 'https://jobs.example.org/1', at: '2026-12-10T00:00:00Z' }, { title: 'Bad', url: 'javascript:alert(1)', at: '2026-12-10T00:00:00Z' }],
+    },
+  };
+  const r = SF.validateImport(file, now);
+  assert.equal(r.ok, true);
+  assert.equal('password' in r.value.profile, false);
+  assert.equal(r.value.profile.years, '');
+  assert.equal(r.value.profile.goals.length, SF.LIMITS.freeText);
+  assert.equal(r.value.results.atsChecks.length, 1);
+  assert.equal('script' in r.value.results.atsChecks[0], false);
+  assert.equal(r.value.results.atsChecks[0].meta.levelLabel, 'Expert review');
+  assert.deepEqual(r.value.results.analyses[0].strengths.map(s => s.skill), ['SQL']);
+  assert.equal(r.value.results.savedJobs.length, 1);
+  assert.equal(r.skipped, 3);
+  const many = { app: 'SkillForge', results: { savedJobs: Array.from({ length: 80 }, (_, i) => ({ title: 'J' + i, url: 'https://a.example/' + i, at: '2026-12-10T00:00:00Z' })) } };
+  assert.equal(SF.validateImport(many, now).value.results.savedJobs.length, SF.IMPORT_MAX_PER_COLLECTION);
+});

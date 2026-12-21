@@ -16,7 +16,7 @@ A learning project: what it took to move my first AI app (built with Lovable in 
 | Secrets to manage | OpenAI key, RapidAPI key, Supabase keys | None |
 | Services to keep alive | Lovable, Supabase (free plan pauses after a week unused), OpenAI, RapidAPI | Claude only |
 | Code size | About 7,600 lines of app code, plus a 50-component UI kit and 68 npm packages | About 870 lines of app code, plus 190 lines of tests, no npm packages at run time |
-| Guardrails | Fallback answers when AI parsing failed | 17 written rules, 21 unit tests, a 12-case live eval set |
+| Guardrails | Fallback answers when AI parsing failed | 19 written rules, 24 unit tests, a 12-case live eval set |
 
 Line counts are from the repo on 21 Dec 2026. v1's count excludes the UI kit but includes two components over 1,000 lines each.
 
@@ -40,7 +40,7 @@ A user journey is two profile texts, one skills analysis and three resume checks
 - **Written guardrails, tested:** each rule has an ID, a place in the code that enforces it, and a test or eval that checks it (`GUARDRAILS.md`).
 - **Privacy by design:** the resume never goes to web search, PDFs are read in the browser and not stored, and nobody else can read a user's data, including me.
 - **No invented jobs or skills:** jobs without a verifiable source link and strengths not found in the user's own profile are dropped, and the app says so.
-- **A daily cap and a delete-everything button,** which v1 didn't have.
+- **A daily cap, export and import, 90-day expiry and a delete-everything button,** which v1 didn't have.
 
 ## What I gave up
 
@@ -48,7 +48,7 @@ A user journey is two profile texts, one skills analysis and three resume checks
 - **Claude only.** v1 could have swapped AI providers; v2 lists others as "coming later".
 - **No way to charge for it.** That would need the standalone version described in `V2_DESIGN.md`.
 - **People I share it with may not be able to save to the database.** On a Pro plan, a visitor's access level can stop them saving to their account; v2 then keeps their data in their browser and says so.
-- **Charts are simpler.** v1 had an interactive dashboard; v2 uses plain bars.
+- **Charts are simpler.** v1 had an interactive charting dashboard; v2 keeps v1's colourful look (gradient header, coloured cards, a guided four-step journey) but shows skills as simple bars and the match as a score ring.
 
 ## What I learned
 

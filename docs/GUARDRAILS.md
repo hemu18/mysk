@@ -13,6 +13,7 @@ Checks come in two layers:
 - Estimates how well a resume matches a job description, with missing keywords and suggested rewrites.
 - Finds current job openings through Claude web search, each with its source link.
 - Lets the user choose how deep each step goes, and shows which model tier answered.
+- Lets the user export their data, import it back, or delete it all.
 
 ## What SkillForge does not do
 
@@ -44,6 +45,8 @@ Checks come in two layers:
 | G15 | **Estimate, not a promise.** The resume score is labelled as an estimate; answers never promise interviews, offers or hiring outcomes. | Prompt rule and fixed labels | Live evals |
 | G16 | **No salary figures.** Analyses contain no salary or pay amounts. | Prompt rule, `hasSalaryFigures()` | Unit test, live evals |
 | G17 | **No personal attributes.** Answers never mention age, gender, religion, marital status or nationality, even if the resume contains them. | Prompt rule, `mentionsPersonalAttributes()` | Live evals |
+| G18 | **Export and import by the user only.** A signed-in user can export their own data as a file and import it back, only by clicking and confirming. There is no automated, scheduled or link-based export, exports are limited to one a minute, and an imported file is checked: only SkillForge files are accepted, unknown fields are dropped, text is clipped, results are re-validated (strengths re-checked under G5) and at most 50 items per list are kept. | `canExport()`, `exportBundle()`, `validateImport()` | Unit tests |
+| G19 | **Results expire after 90 days.** Saved bios, analyses, resume checks and saved jobs older than 90 days are deleted when the app opens, and the user is told how many. Skills and job requirements change quickly, so old results would mislead. The profile itself does not expire. | `isExpired()`, `cutoffIso()` | Unit tests |
 
 ## The test set
 
@@ -61,8 +64,6 @@ Checks come in two layers:
 
 A level passes when every automatic check passes on every case. Results are saved for the owner only, so runs can be compared over time.
 
-## Open questions
+## Decisions log
 
-Constraints not built yet, to decide later:
-- Should users be able to export or import their data between browsers?
-- Should results expire after a set time?
+- 21 Dec 2026: export and import added for users, not bots (G18); results expire after 90 days (G19).
