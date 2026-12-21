@@ -1,8 +1,23 @@
 # SkillForge - AI-Powered Career Development Platform
 
-SkillForge is a comprehensive career development platform that leverages AI to analyze skills, identify market gaps, and provide personalized job recommendations. Built with modern web technologies and powered by OpenAI's gpt-4o-mini, it helps professionals optimize their careers through data-driven insights.
+SkillForge analyses your skills against target roles, estimates how well your resume matches a job description, and finds current openings. It's my first AI build, and now a migration case study.
 
-**Status:** working prototype, built in two days in September 2025 with Lovable as my first AI build. Live demo: https://mysk.lovable.app
+**Two versions live in this repo:**
+
+| | v1: Lovable build (Sep 2025) | v2: Claude-hosted rebuild (Dec 2026) |
+| --- | --- | --- |
+| Stack | React, Supabase, OpenAI gpt-4o-mini, JSearch API | One web page hosted by Claude; AI, data and sign-in from Claude |
+| Running cost to me | About $0 on free tiers; AI and job search billed to my accounts as usage grows | $0: each user's AI calls run on their own Claude plan |
+| Guardrails | Fallback answers when AI parsing failed | 19 written rules, 24 unit tests, a 12-case live eval set |
+| Code | `src/`, `supabase/` | [`v2/`](v2/) |
+
+- [Migration log](docs/MIGRATION_LOG.md): what moving to v2 saved, gained and gave up
+- [Guardrails and evals](docs/GUARDRAILS.md): what the app does and must never do, and how each rule is checked
+- [v2 design](docs/V2_DESIGN.md) and [cost analysis](docs/COST_ANALYSIS.md)
+
+v2 runs only inside Claude, so its users need a Claude account. The rest of this README describes v1.
+
+**v1 status:** working prototype, built in two days in September 2025 with Lovable. Live demo: https://mysk.lovable.app (to be retired once v2 has been tested).
 
 **Cost:** a full user journey costs well under one US cent in AI fees. The job-search API, not the AI, is the real cost and quota driver. See the [Cost Analysis](docs/COST_ANALYSIS.md).
 
