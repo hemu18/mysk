@@ -1,5 +1,7 @@
 # SkillForge Architecture Documentation
 
+> **About this document:** written during the v1 Lovable build in September 2025, and describes v1 only. Some items describe plans or general platform features rather than what was built. For an accurate summary, see the [README](../README.md) and the [migration log](MIGRATION_LOG.md).
+
 ## Overview
 SkillForge is a comprehensive career development platform that helps professionals analyze their skills, identify market gaps, and find relevant job opportunities through AI-powered insights.
 
