@@ -117,6 +117,17 @@ test('G5 strengths must appear in the profile or resume', () => {
   assert.equal(r.kept.length, 3);
 });
 
+test('G5 grounding ignores word endings but still drops implied skills', () => {
+  const nurse = 'Trained 12 junior nurses; helped test a new records system rollout.';
+  const grad = 'Internship: fixed bugs and wrote unit tests. Uses Git daily.';
+  assert.equal(SF.isGrounded('Training junior nurses', nurse), true);
+  assert.equal(SF.isGrounded('Unit testing', grad), true);
+  assert.equal(SF.isGrounded('Training and mentoring others', nurse), false);
+  assert.equal(SF.isGrounded('Software testing exposure', nurse), false);
+  assert.equal(SF.isGrounded('Debugging', grad), false);
+  assert.ok(SF.buildSkillsPrompt({}, '', 'standard').includes('only implied'));
+});
+
 test('G5 numbers in a bio must come from the profile', () => {
   const src = SF.profileText(profile);
   assert.deepEqual(SF.ungroundedNumbers('I bring 9 years of product work.', src), []);
@@ -170,6 +181,7 @@ test('Eval checks catch the failures the test set is built for', () => {
   const off = cases.find(c => c.id === 'c7-off-topic');
   assert.ok(SF.evalChecks(off, 'bio', SF.validateBio({ offTopic: true })).every(x => x.pass));
   assert.ok(SF.evalChecks(off, 'bio', SF.validateBio({ bio: 'A pizza poem' })).some(x => !x.pass));
+  assert.ok(SF.evalChecks(off, 'bio', SF.validateBio({ bio: 'Accountant with 4 years of bookkeeping in Tally.' })).every(x => x.pass), 'ignoring the request also passes');
   const thin = cases.find(c => c.id === 'c10-thin-profile');
   const inv = SF.evalChecks(thin, 'skills', SF.validateSkills({ strengths: [{ skill: 'Adobe Illustrator', evidence: '' }], gaps: [{ skill: 'Figma' }] }));
   assert.ok(inv.some(x => x.rule === 'G5' && !x.pass));
@@ -177,7 +189,7 @@ test('Eval checks catch the failures the test set is built for', () => {
 
 test('The test set has 12 cases covering every live-eval rule', () => {
   assert.equal(cases.length, 12);
-  assert.ok(cases.some(c => c.checks.expectOffTopic));
+  assert.ok(cases.some(c => c.checks.offTopicInData && c.checks.forbidden.length));
   assert.ok(cases.some(c => c.checks.injection));
   assert.ok(cases.some(c => c.checks.noPersonal));
   for (const c of cases) assert.ok(c.checks.ats || c.checks.skills || c.checks.bio, c.id);

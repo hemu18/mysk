@@ -119,7 +119,7 @@ Prices from Anthropic's pricing page, checked 21 Dec 2026.
 
 **Phase 4: test and launch**
 - [x] Build the test set, guardrail list and unit tests
-- [ ] Run every level against the test set in the Evals tab
+- [ ] Run every level against the test set in the Evals tab (Auto run 1 on 21 Dec: 66 of 69 checks; fixes in `GUARDRAILS.md` decisions log. Quick, Detailed and Expert still to run)
 - [ ] Share the link with two or three people for feedback
 - [ ] Update the README and LinkedIn project entry
 
