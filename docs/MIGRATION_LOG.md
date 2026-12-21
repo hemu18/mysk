@@ -15,7 +15,7 @@ A learning project: what it took to move my first AI app (built with Lovable in 
 | Job search | JSearch API via RapidAPI | Claude web search, with source links |
 | Secrets to manage | OpenAI key, RapidAPI key, Supabase keys | None |
 | Services to keep alive | Lovable, Supabase (free plan pauses after a week unused), OpenAI, RapidAPI | Claude only |
-| Code size | About 7,600 lines of app code, plus a 50-component UI kit and 68 npm packages | About 870 lines of app code, plus 190 lines of tests, no npm packages at run time |
+| Code size | About 7,600 lines of app code, plus a 50-component UI kit and 68 npm packages | About 870 lines of app code, plus 190 lines of tests, no npm packages (pdf.js loads from a CDN only to read PDFs) |
 | Guardrails | Fallback answers when AI parsing failed | 19 written rules, 24 unit tests, a 12-case live eval set |
 
 Line counts are from the repo on 21 Dec 2026. v1's count excludes the UI kit but includes two components over 1,000 lines each.

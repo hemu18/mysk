@@ -9,7 +9,7 @@ It was my first AI build (September 2025, with Lovable). In December 2026 I rebu
 | | v1: Lovable build (Sep 2025) | v2: Claude-hosted rebuild (Dec 2026) |
 | --- | --- | --- |
 | How it runs | Web app hosted on Lovable | One web page hosted by Claude |
-| Front end | React 18, TypeScript, Vite, Tailwind, shadcn/ui | Plain JavaScript and CSS, no packages at run time |
+| Front end | React 18, TypeScript, Vite, Tailwind, shadcn/ui | Plain JavaScript and CSS; pdf.js is loaded only to read a PDF resume |
 | Sign-in and data | Supabase Auth, PostgreSQL with row-level security, Storage for resume files | The user's Claude account and Claude's built-in database, private per user |
 | AI | OpenAI gpt-4o-mini, through Supabase Edge Functions | Claude; users choose how deep each step goes |
 | Job search | JSearch API via RapidAPI | Claude web search, keeping only jobs with verifiable source links |
